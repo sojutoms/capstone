@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const Product = require("../models/Product");
 const Users = require("../models/Users");
+const Orders = require("../models/Orders");
 const { ShoeSequence, Review } = require("../models/index");
 const { normalizeSizesToArray } = require("../utils/sizes");
 const { getNextSequences, createSkusForProduct } = require("../utils/sku");
@@ -269,13 +270,63 @@ const editProduct = async (req, res) => {
 };
 
 // ─── Other Actions ────────────────────────────────────────────────────────────
+// Order statuses that mean the product is still "in flight" for a customer —
+// removing it while any of these exist would orphan an order mid-fulfilment.
+const ACTIVE_ORDER_STATUSES = [
+  "pending", "confirmed", "processing", "shipping", "shipped", "delivered", "refund_requested",
+];
+
 const removeProduct = async (req, res) => {
-  const { id } = req.body;
+  const { id, confirmName } = req.body || {};
   try {
-    await Product.updateOne({ id }, { $set: { isDeleted: true } });
-    writeAudit("product_delete", req, { id });
-    res.json({ success: true });
-  } catch (err) { res.status(500).json({ success: false, error: "Failed" }); }
+    // 1. A valid numeric product id is required.
+    const numericId = Number(id);
+    if (id === undefined || id === null || id === "" || !Number.isInteger(numericId) || numericId <= 0)
+      return res.status(400).json({ success: false, error: "A valid product ID is required." });
+
+    // 2. The product must exist.
+    const product = await Product.findOne({ id: numericId });
+    if (!product) return res.status(404).json({ success: false, error: "Product not found." });
+
+    // 3. It must not already be removed.
+    if (product.isDeleted)
+      return res.status(409).json({ success: false, error: "This product has already been removed." });
+
+    // 4. The admin must re-type the product name to confirm (guards against
+    //    accidental clicks and stale/forged requests for the wrong product).
+    const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!confirmName || norm(confirmName) !== norm(product.name))
+      return res.status(400).json({ success: false, error: "Confirmation name does not match the product name." });
+
+    // 5. Base products can't be removed while they still have live colorways.
+    const liveColorways = await Product.countDocuments({ parentId: numericId, isDeleted: { $ne: true } });
+    if (liveColorways > 0)
+      return res.status(409).json({
+        success: false,
+        error: `This product still has ${liveColorways} active colorway(s). Remove the colorways first.`,
+      });
+
+    // 6. Block removal while any active (unfinished) order contains it.
+    const activeOrders = await Orders.countDocuments({
+      status: { $in: ACTIVE_ORDER_STATUSES },
+      "items.id": numericId,
+    });
+    if (activeOrders > 0)
+      return res.status(409).json({
+        success: false,
+        error: `This product is in ${activeOrders} active order(s). Complete or cancel those orders before removing it.`,
+      });
+
+    const result = await Product.updateOne({ id: numericId, isDeleted: { $ne: true } }, { $set: { isDeleted: true } });
+    if (!result.modifiedCount)
+      return res.status(409).json({ success: false, error: "Product could not be removed (it may have just been removed)." });
+
+    writeAudit("product_delete", req, { id: numericId, name: product.name });
+    res.json({ success: true, message: "Product removed" });
+  } catch (err) {
+    console.error("Remove product error:", err);
+    res.status(500).json({ success: false, error: "Failed to remove product." });
+  }
 };
 
 const restoreProduct = async (req, res) => {

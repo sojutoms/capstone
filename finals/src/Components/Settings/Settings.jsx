@@ -389,16 +389,31 @@ const Settings = () => {
 
   const handleUpdate = async (e) => {
     e.preventDefault();
+    const firstName = (profile.firstName || "").replace(/\s+/g, " ").trim();
+    const lastName = (profile.lastName || "").replace(/\s+/g, " ").trim();
+    if (!firstName || !lastName) { showMessage("error", "First and last name are required"); return; }
     const token = localStorage.getItem("auth-token");
+    const payload = { ...profile, firstName, lastName };
     try {
       const res = await fetch(`${API_BASE_URL}/user/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "auth-token": token },
-        body: JSON.stringify(profile),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
-      if (data.success) { setOriginalProfile(profile); setEditing(false); showMessage("success", "Profile Updated"); }
-      else showMessage("error", data.message || "Update Failed");
+      if (data.success) {
+        const saved = {
+          ...payload,
+          firstName: data.user?.firstName ?? firstName,
+          lastName: data.user?.lastName ?? lastName,
+        };
+        setProfile(saved);
+        setOriginalProfile(saved);
+        setEditing(false);
+        localStorage.setItem("user-name", `${saved.firstName} ${saved.lastName}`.trim());
+        showMessage("success", "Profile Updated");
+      }
+      else showMessage("error", data.message || data.error || "Update Failed");
     } catch {
       showMessage("error", "Update Failed");
     }

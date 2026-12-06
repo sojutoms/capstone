@@ -173,8 +173,26 @@ const createCheckoutSession = async (req, res) => {
 
     return res.json({ success: true, checkoutUrl: session.attributes.checkout_url });
   } catch (err) {
-    console.error("createCheckoutSession error:", err.response?.data || err.message);
-    return res.status(500).json({ success: false, error: "Could not start payment" });
+    const pmErrors = err.response?.data?.errors || [];
+    console.error("createCheckoutSession error:", err.response?.status, JSON.stringify(err.response?.data || err.message));
+    const authProblem =
+      err.response?.status === 401 ||
+      pmErrors.some((e) => ["api_key_not_found", "access_denied", "unauthorized"].includes(e.code));
+    if (authProblem) {
+      console.error(
+        "PayMongo rejected PAYMONGO_SECRET_KEY — generate a new secret key in the PayMongo dashboard " +
+        "(Developers > API Keys) and update PAYMONGO_SECRET_KEY in backend/.env, then restart the server."
+      );
+      return res.status(503).json({
+        success: false,
+        error: "Online payment is temporarily unavailable. Please try again later or choose Cash on Delivery.",
+      });
+    }
+    const detail = pmErrors[0]?.detail;
+    return res.status(502).json({
+      success: false,
+      error: detail ? `Could not start payment: ${detail}` : "Could not start payment. Please try again.",
+    });
   }
 };
 

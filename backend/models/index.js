@@ -6,6 +6,8 @@ const otpSchema = new mongoose.Schema({
   email:        { type: String, required: true },
   otp:          { type: Number, required: true },
   username:     { type: String, required: true },
+  firstName:    { type: String, default: "" },
+  lastName:     { type: String, default: "" },
   password:     { type: String, required: true },
   phone:        { type: String, default: "" },
   newEmail:     { type: String, default: "" },

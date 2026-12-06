@@ -255,20 +255,30 @@ export default function EditProfileScreen({ navigation }) {
   const handleSave = async () => {
     if (!validate()) return;
     setSaving(true);
+    const payload = {
+      ...form,
+      firstName: (form.firstName || "").replace(/\s+/g, " ").trim(),
+      lastName:  (form.lastName || "").replace(/\s+/g, " ").trim(),
+    };
     try {
       const res  = await fetch(`${BASE_URL}/user/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "auth-token": userToken || "" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (data.success) {
+        setForm((p) => ({
+          ...p,
+          firstName: data.user?.firstName ?? payload.firstName,
+          lastName:  data.user?.lastName ?? payload.lastName,
+        }));
         await refreshUserProfile();
-        Alert.alert("Profile updated", "", [
+        Alert.alert("Profile updated", "Your profile has been updated.", [
           { text: "OK", onPress: () => navigation.goBack() },
         ]);
       } else {
-        Alert.alert("Update Failed", data.error || "Something went wrong.");
+        Alert.alert("Update Failed", data.message || data.error || "Something went wrong.");
       }
     } catch {
       Alert.alert("Network Error", "Could not update your profile.");

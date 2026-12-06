@@ -115,7 +115,9 @@ const signup = async (req, res) => {
     await OtpModel.create({
       email,
       otp,
-      username: `${firstName} ${lastName}`,
+      username: `${firstName.trim()} ${lastName.trim()}`,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       phone,
       password: hashedPassword,
       expiresAt: new Date(Date.now() + 5 * 60 * 1000),
@@ -164,6 +166,8 @@ const verifyOtp = async (req, res) => {
 
     const user = new Users({
       name: record.username,
+      firstName: record.firstName || "",
+      lastName: record.lastName || "",
       email: record.email,
       phone: record.phone || "",
       password: record.password,
@@ -492,9 +496,18 @@ const updateUserProfile = async (req, res) => {
     // the OTP-verified send-email-change-otp / confirm-email-change flow.
     const setFields = {};
     if (firstName !== undefined || lastName !== undefined) {
-      setFields.firstName = firstName;
-      setFields.lastName  = lastName;
-      setFields.name      = `${firstName || ""} ${lastName || ""}`.trim();
+      const fName = String(firstName || "").replace(/\s+/g, " ").trim();
+      const lName = String(lastName || "").replace(/\s+/g, " ").trim();
+      if (!fName || !lName)
+        return res.status(400).json({ success: false, message: "First and last name are required." });
+      const nameRx = /^[\p{L}][\p{L}' -]*$/u;
+      if (!nameRx.test(fName) || !nameRx.test(lName))
+        return res.status(400).json({ success: false, message: "Names may only contain letters, spaces, apostrophes and hyphens." });
+      if (fName.length > 54 || lName.length > 54)
+        return res.status(400).json({ success: false, message: "Names must be 54 characters or fewer." });
+      setFields.firstName = fName;
+      setFields.lastName  = lName;
+      setFields.name      = `${fName} ${lName}`;
     }
     if (newsletter !== undefined) setFields.newsletter = newsletter;
     if (currency !== undefined)   setFields.currency   = currency;

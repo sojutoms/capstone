@@ -207,7 +207,17 @@ const addStock = async (req, res) => {
 // ─── GET /allsequences ────────────────────────────────────────────────────────
 const getAllSequences = async (req, res) => {
   try {
-    const sequences = await ShoeSequence.find({})
+    // Soft-deleted (removed) products must not keep showing up in the SKU
+    // viewer / inventory views. Their sequence history is kept in the DB (for
+    // sales records and so a restore brings everything back), but is hidden
+    // here. Pass ?includeDeleted=true to get the full history.
+    const includeDeleted = String(req.query.includeDeleted || "") === "true";
+    const filter = {};
+    if (!includeDeleted) {
+      const deletedIds = await Product.find({ isDeleted: true }).distinct("id");
+      if (deletedIds.length) filter.productId = { $nin: deletedIds };
+    }
+    const sequences = await ShoeSequence.find(filter)
       .sort({ productId: 1, productItemId: 1 })
       // explicitly select what we need — keeps response lean
       .select([

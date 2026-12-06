@@ -376,9 +376,9 @@ export default function HomeScreen({ navigation }) {
   const handleDirectNav = (category) => {
     navigateToShopCategory(category.screen);
   };
-  const rawFirstName = (userProfile?.name || "").trim().split(" ")[0];
+  const rawFirstName = (userProfile?.firstName || (userProfile?.name || "").trim().split(" ")[0] || "").trim();
   const firstName = rawFirstName
-    ? rawFirstName.charAt(0).toUpperCase() + rawFirstName.slice(1).toLowerCase()
+    ? rawFirstName.split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ")
     : "there";
   const [products,       setProducts]       = useState([]);
   const [loading,        setLoading]        = useState(true);

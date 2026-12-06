@@ -20,7 +20,7 @@ export const AuthProvider = ({ children }) => {
   const [userToken, setUserToken]               = useState(null);
   const [loading, setLoading]                   = useState(true);
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
-  const emptyProfile = { name: "", email: "", photoURL: null, place: "", bio: "" };
+  const emptyProfile = { name: "", firstName: "", lastName: "", email: "", photoURL: null, place: "", bio: "" };
   const [userProfile, setUserProfile] = useState(emptyProfile);
 
   // The JWT only carries the user's id ({ user: { id } }) — name/email/etc.
@@ -34,6 +34,8 @@ export const AuthProvider = ({ children }) => {
       if (data.success && data.user) {
         setUserProfile({
           name: data.user.name || "",
+          firstName: data.user.firstName || "",
+          lastName: data.user.lastName || "",
           email: data.user.email || "",
           photoURL: data.user.photo || data.user.avatar || null,
           place: data.user.place || "",

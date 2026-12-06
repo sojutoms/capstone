@@ -56,6 +56,10 @@ const voucherSchema = new mongoose.Schema(
 const userSchema = new mongoose.Schema(
   {
     name:           { type: String, required: true, trim: true },
+    // Stored separately so multi-word first names (e.g. "Mary Ann") are not
+    // mis-split into the last name when the full `name` is parsed on read.
+    firstName:      { type: String, default: "", trim: true },
+    lastName:       { type: String, default: "", trim: true },
     email:          { type: String, required: true, unique: true, lowercase: true, trim: true },
     password:       { type: String, required: true },
     phone:          { type: String, default: "" },

@@ -258,22 +258,58 @@ const ProductManagement = () => {
   const brandsForSelectedCategory = selectedCategory === "all" ? brands : brands.filter((b) => b.parentCategory === selectedCategory);
   const handleCategoryChange = (cat) => { setSelectedCategory(cat); setSelectedBrand("all"); setProductPage(1); };
 
+  // ── Remove product: two-step, validated confirmation ──────────────────────
+  // Step 1 shows what will be affected (stock, colorways); step 2 requires
+  // re-typing the product name. The backend re-validates everything.
+  const [removeTarget, setRemoveTarget] = useState(null); // { id, name, units, colorways }
+  const [removeStep, setRemoveStep] = useState(1);
+  const [removeConfirmText, setRemoveConfirmText] = useState("");
+  const [removeError, setRemoveError] = useState("");
+  const [removing, setRemoving] = useState(false);
+
+  const closeRemoveModal = () => {
+    if (removing) return;
+    setRemoveTarget(null); setRemoveStep(1); setRemoveConfirmText(""); setRemoveError("");
+  };
+
+  const normName = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  const removeNameMatches = removeTarget && normName(removeConfirmText) === normName(removeTarget.name);
+
   const confirmAndRemoveProduct = (id, name) => {
-    showToast({
-      message: `Remove product "${name}"?`, type: "warning", duration: 0,
-      actions: [
-        { label: "Cancel", variant: "muted", onClick: () => { } },
-        {
-          label: "Remove", variant: "danger", onClick: async () => {
-            try {
-              await authorizedFetch("/removeproduct", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-              await fetchProducts();
-              showToast({ message: "Product removed", type: "success" });
-            } catch { showToast({ message: "Failed to remove product", type: "error" }); }
-          }
-        },
-      ],
-    });
+    const product = allproducts.find((p) => p.id === id);
+    if (!product) { showToast({ message: "Product not found. Refresh and try again.", type: "error" }); return; }
+    if (product.isDeleted) { showToast({ message: "This product has already been removed.", type: "warning" }); return; }
+    const units = allSequences.filter((s) => String(s.productId) === String(id) && s.status === "available").length;
+    const colorways = allproducts.filter((p) => !p.isDeleted && String(p.parentId) === String(id)).length;
+    setRemoveTarget({ id, name, units, colorways });
+    setRemoveStep(1); setRemoveConfirmText(""); setRemoveError("");
+  };
+
+  const submitRemoveProduct = async () => {
+    if (!removeTarget || !removeNameMatches || removing) return;
+    setRemoving(true); setRemoveError("");
+    try {
+      const res = await authorizedFetch("/removeproduct", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: removeTarget.id, confirmName: removeConfirmText }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setRemoveError(data.error || "Failed to remove product");
+        return;
+      }
+      await fetchProducts();
+      await fetchSequences();
+      window.dispatchEvent(new CustomEvent("skus-updated"));
+      setRemoving(false);
+      setRemoveTarget(null); setRemoveStep(1); setRemoveConfirmText("");
+      showToast({ message: "Product removed", type: "success" });
+    } catch {
+      setRemoveError("Failed to remove product");
+    } finally {
+      setRemoving(false);
+    }
   };
 
   const remove_product = (id) => { const p = allproducts.find((p) => p.id === id) || {}; confirmAndRemoveProduct(id, p.name || "product"); };
@@ -281,6 +317,8 @@ const ProductManagement = () => {
     try {
       await authorizedFetch("/restoreproduct", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
       await fetchProducts();
+      await fetchSequences();
+      window.dispatchEvent(new CustomEvent("skus-updated"));
       showToast({ message: "Product restored", type: "success" });
     } catch { showToast({ message: "Failed to restore product", type: "error" }); }
   };
@@ -994,6 +1032,95 @@ const ProductManagement = () => {
               <button type="button" className="footer-btn-secondary" onClick={() => { setEditingProduct(null); setEditedDetails(null); }}>Discard Changes</button>
               <button type="submit" form="product-edit-form" className="footer-btn-primary">Update Product</button>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {removeTarget && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="remove-product-title"
+          onClick={closeRemoveModal}
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000, padding: 16 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: "100%", maxWidth: 440, background: "#141414", border: "1px solid #2a2a2a", borderRadius: 14, padding: 24, color: "#eee", boxShadow: "0 20px 60px rgba(0,0,0,0.5)" }}
+          >
+            <h3 id="remove-product-title" style={{ margin: "0 0 6px", fontSize: 16, letterSpacing: 0.5 }}>
+              {removeStep === 1 ? "Remove product?" : "Confirm removal"}
+            </h3>
+            <p style={{ margin: "0 0 16px", fontSize: 13, color: "#aaa" }}>
+              Step {removeStep} of 2 · <strong style={{ color: "#fff" }}>{removeTarget.name}</strong>
+            </p>
+
+            {removeStep === 1 ? (
+              <>
+                <ul style={{ margin: "0 0 16px", paddingLeft: 18, fontSize: 13, lineHeight: 1.7, color: "#ccc" }}>
+                  <li>The product will be hidden from the store, product list and SKU viewer.</li>
+                  <li>
+                    Available units in stock:{" "}
+                    <strong style={{ color: removeTarget.units > 0 ? "#ffb020" : "#ccc" }}>{removeTarget.units}</strong>
+                    {removeTarget.units > 0 && " — these will no longer be sellable."}
+                  </li>
+                  {removeTarget.colorways > 0 && (
+                    <li style={{ color: "#ff6b6b" }}>
+                      It has {removeTarget.colorways} active colorway(s). Remove those first — removal will be blocked.
+                    </li>
+                  )}
+                  <li>Products in active (unfinished) orders cannot be removed.</li>
+                  <li>You can restore it later from “Show deleted”.</li>
+                </ul>
+                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                  <button type="button" className="footer-btn-secondary" onClick={closeRemoveModal}>Cancel</button>
+                  <button
+                    type="button"
+                    className="footer-btn-primary"
+                    style={{ background: "#c0392b", borderColor: "#c0392b" }}
+                    disabled={removeTarget.colorways > 0}
+                    onClick={() => { setRemoveStep(2); setRemoveError(""); }}
+                  >
+                    Continue
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <label style={{ display: "block", fontSize: 12, color: "#aaa", marginBottom: 6 }}>
+                  Type <strong style={{ color: "#fff" }}>{removeTarget.name}</strong> to confirm
+                </label>
+                <input
+                  autoFocus
+                  className="form-input-luxe"
+                  value={removeConfirmText}
+                  onChange={(e) => { setRemoveConfirmText(e.target.value); setRemoveError(""); }}
+                  onPaste={(e) => e.preventDefault()}
+                  onKeyDown={(e) => { if (e.key === "Enter") submitRemoveProduct(); }}
+                  placeholder="Product name"
+                  style={{ width: "100%", boxSizing: "border-box", marginBottom: 8 }}
+                />
+                {removeConfirmText && !removeNameMatches && (
+                  <div style={{ fontSize: 12, color: "#ff6b6b", marginBottom: 8 }}>Name does not match.</div>
+                )}
+                {removeError && (
+                  <div style={{ fontSize: 12, color: "#ff6b6b", marginBottom: 8 }}>{removeError}</div>
+                )}
+                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
+                  <button type="button" className="footer-btn-secondary" disabled={removing} onClick={() => { setRemoveStep(1); setRemoveError(""); }}>Back</button>
+                  <button
+                    type="button"
+                    className="footer-btn-primary"
+                    style={{ background: "#c0392b", borderColor: "#c0392b", opacity: removeNameMatches && !removing ? 1 : 0.5 }}
+                    disabled={!removeNameMatches || removing}
+                    onClick={submitRemoveProduct}
+                  >
+                    {removing ? "Removing…" : "Remove product"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>,
         document.body
