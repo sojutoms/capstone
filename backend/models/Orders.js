@@ -158,6 +158,12 @@ const orderSchema = new mongoose.Schema(
       name:  { type: String, default: null },
     },
 
+    // ── Cancellation details ─────────────────────────────────────────────────
+    cancelReason: { type: String, default: null },
+    cancelNotes:  { type: String, default: null },
+    cancelledAt:  { type: Date,   default: null },
+    cancelledBy:  { type: String, default: null },
+
     // ── Refund flat fields (reliable — always persisted regardless of subdoc) ──
     // These are the source of truth. The refundRequest subdoc is kept for
     // backwards compatibility only but is NOT relied on for reads.

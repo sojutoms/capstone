@@ -18,6 +18,7 @@ const {
   migrateSkuIdsRoute,
   updateSkuPrice,
   addStockBatch,
+  bulkAddStock,
   updateSkuPriceV2,
   getProductBatches,
 } = require("../controllers/skuController");
@@ -56,6 +57,7 @@ router.post("/admin/migrate-sku-ids", skuAdminAuth, migrateSkuIdsRoute);
 router.post("/updateskuprice", skuAdminAuth, updateSkuPrice);
 
 router.post("/addstockbatch",    authenticate, addStockBatch);
+router.post("/bulk-addstock",    inventoryAuth, bulkAddStock);
 router.post("/updateskupricev2", authenticate, updateSkuPriceV2);
 router.get( "/batches/:productId", authenticate, getProductBatches);
 

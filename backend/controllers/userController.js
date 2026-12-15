@@ -967,6 +967,46 @@ const adminSetStaffPassword = async (req, res) => {
   }
 };
 
+// ─── POST /user/push-token ───────────────────────────────────────────────────
+const registerPushToken = async (req, res) => {
+  try {
+    const token = String(req.body?.token || "").trim();
+    if (!/^Expo(?:nent)?PushToken\[.+\]$/.test(token)) {
+      return res.status(400).json({ success: false, error: "Invalid Expo push token" });
+    }
+    // Remove this token from any other account on the same device so a shared
+    // phone doesn't receive notifications for the previously signed-in user.
+    await Users.updateMany(
+      { _id: { $ne: req.user.id }, pushTokens: token },
+      { $pull: { pushTokens: token } }
+    );
+    await Users.updateOne(
+      { _id: req.user.id },
+      { $addToSet: { pushTokens: token } }
+    );
+    return res.json({ success: true });
+  } catch (err) {
+    console.error("registerPushToken error:", err);
+    return res.status(500).json({ success: false, error: "Server error" });
+  }
+};
+
+// ─── DELETE /user/push-token ─────────────────────────────────────────────────
+const unregisterPushToken = async (req, res) => {
+  try {
+    const token = String(req.body?.token || "").trim();
+    if (!token) return res.json({ success: true });
+    await Users.updateOne(
+      { _id: req.user.id },
+      { $pull: { pushTokens: token } }
+    );
+    return res.json({ success: true });
+  } catch (err) {
+    console.error("unregisterPushToken error:", err);
+    return res.status(500).json({ success: false, error: "Server error" });
+  }
+};
+
 module.exports = {
   login,
   signup,
@@ -996,4 +1036,6 @@ module.exports = {
   confirmEmailChange,
   redeemPoints,
   adminSetStaffPassword,
+  registerPushToken,
+  unregisterPushToken,
 };

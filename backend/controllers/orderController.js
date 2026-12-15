@@ -7,6 +7,7 @@ const { ShoeSequence } = require("../models/index");
 const { normalizeProductSizes, convertMapToDbShape, getSizePriceFromMap } = require("../utils/sizes");
 const { getReservedQtyForItem } = require("../utils/reservations");
 const { computeVoucherDiscount } = require("../utils/vouchers");
+const { sendPushToUser } = require("../utils/pushNotifications");
 
 const SIMPLE_CATEGORIES = ["bags", "collectibles"];
 const NCR_PSGC_CODE = "1300000000";
@@ -329,6 +330,24 @@ const adminUpdateOrderStatus = async (req, res) => {
     await order.save();
     const saved = order.toObject();
 
+    // Notify the customer on mobile about the status update (fire-and-forget)
+    if (saved.userId) {
+      const statusCopy = {
+        confirmed:  { title: "Order Confirmed",   body: `Your order #${saved.orderNumber} has been confirmed and is being prepared.` },
+        processing: { title: "Order Processing",  body: `Your order #${saved.orderNumber} is now being processed.` },
+        shipping:   { title: "Order Out for Delivery", body: `Your order #${saved.orderNumber} is on the way${saved.rider?.name ? ` with ${saved.rider.name}` : ""}.` },
+        shipped:    { title: "Order Shipped",     body: `Your order #${saved.orderNumber} has been shipped.` },
+        delivered:  { title: "Order Delivered",   body: `Your order #${saved.orderNumber} has been delivered. Tap to confirm receipt.` },
+        cancelled:  { title: "Order Cancelled",   body: `Your order #${saved.orderNumber} has been cancelled.` },
+      }[saved.status];
+      if (statusCopy) {
+        sendPushToUser(saved.userId, {
+          ...statusCopy,
+          data: { screen: "OrderHistory", orderNumber: saved.orderNumber, status: saved.status },
+        });
+      }
+    }
+
     return res.json({
       success: true,
       order: {
@@ -363,9 +382,26 @@ const cancelOrder = async (req, res) => {
     if (!["pending", "confirmed"].includes(currentStatus))
       return res.status(400).json({ success: false, error: `Cannot cancel an order with status '${currentStatus}'` });
 
+    const reason = String(req.body?.reason || "").trim();
+    const notes  = String(req.body?.notes  || "").trim().slice(0, 500);
+    if (!reason)
+      return res.status(400).json({ success: false, error: "Please select a reason for cancellation." });
+    if (reason.toLowerCase() === "other" && !notes)
+      return res.status(400).json({ success: false, error: "Please specify your reason for cancelling." });
+
+    const now = new Date();
     const updatedDoc = await Orders.findOneAndUpdate(
       { orderNumber },
-      { $set: { status: "cancelled", updatedAt: new Date() } },
+      {
+        $set: {
+          status: "cancelled",
+          cancelReason: reason,
+          cancelNotes: notes || null,
+          cancelledAt: now,
+          cancelledBy: "customer",
+          updatedAt: now,
+        },
+      },
       { new: true }
     );
     if (!updatedDoc)
@@ -744,6 +780,20 @@ const adminUpdateRefundStatus = async (req, res) => {
 
     await order.save();
     const saved = order.toObject();
+
+    if (saved.userId) {
+      const refundCopy = {
+        approved: { title: "Refund Approved",  body: `Your refund request for order #${saved.orderNumber} has been approved.` },
+        rejected: { title: "Refund Declined",  body: `Your refund request for order #${saved.orderNumber} was declined.${saved.refundAdminNote ? ` Note: ${saved.refundAdminNote}` : ""}` },
+        refunded: { title: "Refund Completed", body: `Your refund for order #${saved.orderNumber} has been processed.` },
+      }[saved.refundStatus];
+      if (refundCopy) {
+        sendPushToUser(saved.userId, {
+          ...refundCopy,
+          data: { screen: "OrderHistory", orderNumber: saved.orderNumber, refundStatus: saved.refundStatus },
+        });
+      }
+    }
 
     return res.json({
       success: true,
@@ -1143,6 +1193,14 @@ const placeOrder = async (req, res) => {
       }
     });
 
+    sendPushToUser(req.user.id, {
+      title: deferCommit ? "Order Created" : "Order Placed!",
+      body: deferCommit
+        ? `Order #${finalOrderNumber} is awaiting payment. Complete checkout to reserve your items.`
+        : `Thank you! Your order #${finalOrderNumber} has been placed.`,
+      data: { screen: "OrderHistory", orderNumber: finalOrderNumber },
+    });
+
     return res.json({
       success: true,
       orderNumber:    finalOrderNumber,
@@ -1288,8 +1346,16 @@ const finalizeOnlineOrderPayment = async (orderNumber) => {
       order.inventoryCommitted = true;
       await order.save({ session });
 
-      result = { success: true, oversold: false, assignedSkus };
+      result = { success: true, oversold: false, assignedSkus, userId: order.userId };
     });
+
+    if (result?.success && result?.userId) {
+      sendPushToUser(result.userId, {
+        title: "Payment Confirmed!",
+        body: `We've received your payment for order #${orderNumber}.`,
+        data: { screen: "OrderHistory", orderNumber },
+      });
+    }
 
     return result;
   } catch (err) {

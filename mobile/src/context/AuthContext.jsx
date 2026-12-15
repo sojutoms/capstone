@@ -1,4 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  registerForPushNotificationsAsync,
+  unregisterPushTokenAsync,
+} from "../utils/pushNotifications";
 import { BASE_URL } from "../api/config";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
@@ -22,6 +26,7 @@ export const AuthProvider = ({ children }) => {
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState(false);
   const emptyProfile = { name: "", firstName: "", lastName: "", email: "", photoURL: null, place: "", bio: "" };
   const [userProfile, setUserProfile] = useState(emptyProfile);
+  const expoPushTokenRef = useRef(null);
 
   // The JWT only carries the user's id ({ user: { id } }) — name/email/etc.
   // live in the database, so any screen wanting the real account info
@@ -62,7 +67,15 @@ export const AuthProvider = ({ children }) => {
     loadData();
   }, []);
 
-  useEffect(() => { fetchUserProfile(userToken); }, [userToken]);
+  useEffect(() => {
+    fetchUserProfile(userToken);
+    if (!userToken) return;
+    let cancelled = false;
+    registerForPushNotificationsAsync(userToken).then((token) => {
+      if (!cancelled && token) expoPushTokenRef.current = token;
+    });
+    return () => { cancelled = true; };
+  }, [userToken]);
 
   // ─── Login ───────────────────────────────────────────────────────────────────
   const login = async (email, password) => {
@@ -115,6 +128,10 @@ export const AuthProvider = ({ children }) => {
 
   // ─── Logout ───────────────────────────────────────────────────────────────────
   const logout = async () => {
+    if (userToken && expoPushTokenRef.current) {
+      await unregisterPushTokenAsync(userToken, expoPushTokenRef.current);
+      expoPushTokenRef.current = null;
+    }
     await AsyncStorage.removeItem("userToken");
     setUserToken(null);
   };

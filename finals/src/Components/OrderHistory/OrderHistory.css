@@ -879,3 +879,111 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
 }
+
+
+/* ── Cancel Order Reason Modal ── */
+.cancel-reason-modal-box {
+  width: min(92vw, 460px);
+  max-height: 88vh;
+  overflow-y: auto;
+  text-align: left;
+  padding: 28px;
+}
+
+.cancel-reason-modal-box h4 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cancel-modal-subtitle {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: #666;
+  line-height: 1.45;
+}
+
+.cancel-reason-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.cancel-reason-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #222;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.cancel-reason-option:hover {
+  border-color: #999;
+}
+
+.cancel-reason-option.selected {
+  border-color: #111;
+  background: #f7f7f7;
+  font-weight: 600;
+}
+
+.cancel-reason-option input[type="radio"] {
+  accent-color: #111;
+  margin: 0;
+  cursor: pointer;
+}
+
+.cancel-notes-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.cancel-notes-group label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #555;
+}
+
+.cancel-notes-group textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dcdcdc;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+  outline: none;
+}
+
+.cancel-notes-group textarea:focus {
+  border-color: #111;
+}
+
+.cancel-reason-error {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: #d32f2f;
+  font-weight: 600;
+}
+
+.cancel-reason-modal-box .confirm-modal-actions {
+  margin-top: 8px;
+  justify-content: flex-end;
+}
+
+.cancel-reason-modal-box .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

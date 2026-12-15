@@ -1,7 +1,28 @@
 // controllers/modelController.js
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const axios = require("axios");
 const Product = require("../models/Product");
-const { createMultiviewTask, pollTaskUntilDone } = require("../utils/tripo3d");
+const { createMultiviewTask, pollTaskUntilDone, getTask } = require("../utils/tripo3d");
 const { renderAndUploadTurntable } = require("../utils/turntableRenderer");
+
+const GLB_CACHE_DIR = path.join(os.tmpdir(), "goodsoles-glb-cache");
+const inFlightDownloads = new Map();
+
+const downloadToFile = async (url, destPath) => {
+  await fs.promises.mkdir(path.dirname(destPath), { recursive: true });
+  const tmpPath = `${destPath}.${Date.now()}.tmp`;
+  const response = await axios.get(url, { responseType: "stream", timeout: 120000 });
+  await new Promise((resolve, reject) => {
+    const writer = fs.createWriteStream(tmpPath);
+    response.data.pipe(writer);
+    writer.on("finish", resolve);
+    writer.on("error", reject);
+    response.data.on("error", reject);
+  });
+  await fs.promises.rename(tmpPath, destPath);
+};
 
 // ─── Background pipeline: Tripo3D generation → render turntable frames ────────
 // Note: we deliberately don't re-host the GLB permanently — Cloudinary's plan
@@ -110,4 +131,73 @@ const getModelStatus = async (req, res) => {
   }
 };
 
-module.exports = { generateModel, getModelStatus, runGenerationPipeline };
+// ─── GET /model-glb/:productId ──────────────────────────────────────────────
+// Serves the product's interactive 3D GLB model with CORS headers and a local
+// disk cache. Tripo3D's signed CDN URLs expire and don't send CORS headers, so
+// browsers/WebViews fetch from here instead; expired URLs are transparently
+// refreshed via Tripo3D's GET /task/:taskId using the stored taskId.
+const getModelGlb = async (req, res) => {
+  try {
+    const productId = Number(req.params.productId);
+    if (!Number.isFinite(productId)) {
+      return res.status(400).json({ success: false, error: "Invalid productId" });
+    }
+
+    const product = await Product.findOne({ id: productId }, "model3d").lean();
+    const model3d = product?.model3d;
+    if (!model3d || (!model3d.glbUrl && !model3d.taskId)) {
+      return res.status(404).json({ success: false, error: "3D model not found for this product" });
+    }
+
+    const safeTag = String(model3d.taskId || "default").replace(/[^a-zA-Z0-9_-]/g, "");
+    const cachePath = path.join(GLB_CACHE_DIR, `product-${productId}-${safeTag}.glb`);
+
+    if (!fs.existsSync(cachePath)) {
+      let job = inFlightDownloads.get(cachePath);
+      if (!job) {
+        job = (async () => {
+          let url = model3d.glbUrl;
+          let downloaded = false;
+
+          if (url) {
+            try {
+              await downloadToFile(url, cachePath);
+              downloaded = true;
+            } catch (err) {
+              const status = err.response?.status;
+              if (!model3d.taskId || (status && status !== 403 && status !== 404 && status !== 410)) {
+                throw err;
+              }
+            }
+          }
+
+          if (!downloaded && model3d.taskId) {
+            const task = await getTask(model3d.taskId);
+            const freshUrl =
+              task?.output?.pbr_model ||
+              task?.output?.model ||
+              task?.result?.pbr_model?.url ||
+              task?.result?.model?.url;
+            if (!freshUrl) throw new Error("Could not resolve fresh 3D model URL from Tripo3D");
+            await downloadToFile(freshUrl, cachePath);
+            await Product.updateOne({ id: productId }, { $set: { "model3d.glbUrl": freshUrl } }).catch(() => {});
+          }
+        })().finally(() => {
+          inFlightDownloads.delete(cachePath);
+        });
+        inFlightDownloads.set(cachePath, job);
+      }
+      await job;
+    }
+
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Content-Type", "model/gltf-binary");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.sendFile(cachePath);
+  } catch (err) {
+    console.error("getModelGlb error:", err.message);
+    return res.status(502).json({ success: false, error: "Could not load 3D model" });
+  }
+};
+
+module.exports = { generateModel, getModelStatus, getModelGlb, runGenerationPipeline };

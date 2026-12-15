@@ -77,6 +77,7 @@ const userSchema = new mongoose.Schema(
     vouchers:       { type: [voucherSchema], default: [] },
     points:         { type: Number, default: 0, min: 0 },
     roles:          { type: [String], default: [] },
+    pushTokens:     { type: [String], default: [] },
     lastLogin:      { type: Date },
     date:           { type: Date, default: Date.now },
   },

@@ -1088,6 +1088,227 @@ const getProductBatches = async (req, res) => {
   }
 };
 
+// ─── POST /bulk-addstock ─────────────────────────────────────────────────────
+// Restocks multiple different products (e.g. 5 Nike + 5 Adidas shoes across
+// different sizes, quantities, and prices) in a single validated batch.
+const bulkAddStock = async (req, res) => {
+  const {
+    supplierName: defaultSupplier = "",
+    costPrice: defaultCost = 0,
+    notes: defaultNotes = "",
+    receivedDate,
+    items = [],
+  } = req.body || {};
+
+  try {
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, error: "Please provide at least one stock line to import." });
+    }
+    if (items.length > 500) {
+      return res.status(400).json({ success: false, error: "Maximum 500 stock lines per bulk import." });
+    }
+
+    const allProducts = await Product.find({ isDeleted: { $ne: true } }).lean();
+    const byId = new Map();
+    const byName = new Map();
+    allProducts.forEach((p) => {
+      byId.set(Number(p.id), p);
+      if (p.name) byName.set(String(p.name).trim().toLowerCase(), p);
+    });
+
+    const rowErrors = [];
+    const grouped = new Map(); // productId -> { product, lines, supplierName, costPrice, notes }
+
+    items.forEach((raw, idx) => {
+      const rowNum = idx + 1;
+      const pidNum = Number(raw?.productId);
+      const rawName = String(raw?.productName || "").trim();
+      const product =
+        (Number.isFinite(pidNum) && pidNum > 0 && byId.get(pidNum)) ||
+        (rawName && byName.get(rawName.toLowerCase())) ||
+        null;
+
+      if (!product) {
+        rowErrors.push({
+          row: rowNum,
+          product: rawName || String(raw?.productId || ""),
+          error: "Product not found (check Product ID or exact Product Name).",
+        });
+        return;
+      }
+
+      const isSimple = SIMPLE_CATEGORIES.includes((product.category || "").toLowerCase());
+      const size = isSimple ? "—" : String(raw?.size || "").trim();
+      const qtyNum = Number(raw?.quantity);
+      const priceNum = Number(raw?.sellingPrice ?? raw?.price);
+      const costNum = raw?.costPrice !== undefined && raw?.costPrice !== "" ? Number(raw.costPrice) : Number(defaultCost || 0);
+
+      if (!isSimple && !size) {
+        rowErrors.push({ row: rowNum, product: product.name, error: "Size is required for this product." });
+        return;
+      }
+      if (!Number.isInteger(qtyNum) || qtyNum < 1) {
+        rowErrors.push({ row: rowNum, product: product.name, error: "Quantity must be a whole number (min 1)." });
+        return;
+      }
+      if (!Number.isFinite(priceNum) || priceNum <= 0) {
+        rowErrors.push({ row: rowNum, product: product.name, error: "Selling price must be greater than 0." });
+        return;
+      }
+
+      if (!grouped.has(product.id)) {
+        grouped.set(product.id, {
+          product,
+          isSimple,
+          supplierName: String(raw?.supplierName || defaultSupplier || "").trim(),
+          costPrice: Number.isFinite(costNum) && costNum >= 0 ? costNum : 0,
+          notes: String(raw?.notes || defaultNotes || "").trim(),
+          lines: [],
+        });
+      }
+      grouped.get(product.id).lines.push({
+        size,
+        quantity: qtyNum,
+        sellingPrice: priceNum,
+      });
+    });
+
+    if (rowErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: `${rowErrors.length} row(s) failed validation. Fix them and try again.`,
+        rowErrors,
+      });
+    }
+
+    const addedBy = getAdminEmailFromRequest(req);
+    const intakeDate = receivedDate ? new Date(receivedDate) : new Date();
+    const batchesCreated = [];
+    let grandTotalUnits = 0;
+
+    for (const entry of grouped.values()) {
+      const { product, isSimple, supplierName, costPrice, notes, lines } = entry;
+      const totalUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
+      const batchNumber = await getNextBatchNumber(product.id);
+
+      const [sequences, pidRange] = await Promise.all([
+        getNextSequences(totalUnits),
+        getNextProductItemIds(product.id, totalUnits),
+      ]);
+
+      const batch = await StockBatch.create({
+        productId: product.id,
+        productName: product.name,
+        batchNumber,
+        supplierName,
+        costPrice,
+        notes,
+        receivedDate: intakeDate,
+        addedBy,
+        lines,
+        totalUnits,
+        pidStart: pidRange.start,
+        pidEnd: pidRange.end,
+        category: product.category,
+        brand: product.brand || "",
+      });
+
+      let seqCursor = sequences.start;
+      let pidCursor = pidRange.start;
+      const inserts = [];
+
+      for (const line of lines) {
+        for (let i = 0; i < line.quantity; i++) {
+          inserts.push({
+            skuNumber: product.id,
+            productItemId: pidCursor,
+            sequenceNumber: seqCursor,
+            productId: product.id,
+            productName: product.name,
+            productImage: product.image,
+            productPrice: line.sellingPrice,
+            category: product.category,
+            brand: product.brand || "",
+            size: line.size,
+            status: "available",
+            addedDate: intakeDate,
+            consignedBy: supplierName || addedBy,
+            batchId: batch._id,
+            batchNumber,
+            costPrice,
+            priceHistory: [
+              {
+                price: line.sellingPrice,
+                changedAt: intakeDate,
+                changedBy: addedBy,
+                reason: "bulk_intake",
+              },
+            ],
+          });
+          seqCursor++;
+          pidCursor++;
+        }
+      }
+
+      await ShoeSequence.insertMany(inserts);
+
+      if (isSimple) {
+        const skuCount = await ShoeSequence.countDocuments({ productId: product.id, status: "available" });
+        const simplePrice = Number(lines[lines.length - 1]?.sellingPrice || product.price || 0);
+        await Product.findOneAndUpdate(
+          { id: product.id },
+          { $set: { stock: skuCount, available: skuCount > 0, ...(simplePrice > 0 ? { price: simplePrice } : {}) } }
+        );
+      } else {
+        const currentSizesArray = Array.isArray(product.sizes) ? [...product.sizes] : [];
+        for (const line of lines) {
+          const existingIdx = currentSizesArray.findIndex((e) => String(e.size) === String(line.size));
+          if (existingIdx !== -1) {
+            currentSizesArray[existingIdx] = {
+              size: line.size,
+              quantity: Math.floor(Number(currentSizesArray[existingIdx].quantity || 0)) + line.quantity,
+              price: line.sellingPrice,
+            };
+          } else {
+            currentSizesArray.push({ size: line.size, quantity: line.quantity, price: line.sellingPrice });
+          }
+        }
+        const totalStock = currentSizesArray.reduce((acc, curr) => acc + Math.floor(Number(curr.quantity || 0)), 0);
+        await Product.findOneAndUpdate(
+          { id: product.id },
+          { $set: { sizes: currentSizesArray, stock: totalStock, available: totalStock > 0 } }
+        );
+      }
+
+      grandTotalUnits += totalUnits;
+      batchesCreated.push({
+        productId: product.id,
+        productName: product.name,
+        batchNumber,
+        totalUnits,
+        linesCount: lines.length,
+      });
+    }
+
+    writeAudit("stock_bulk_add", req, {
+      productsUpdated: batchesCreated.length,
+      totalUnits: grandTotalUnits,
+      supplierName: defaultSupplier,
+      batches: batchesCreated,
+    });
+
+    return res.json({
+      success: true,
+      productsUpdated: batchesCreated.length,
+      totalUnits: grandTotalUnits,
+      batches: batchesCreated,
+    });
+  } catch (err) {
+    console.error("POST /bulk-addstock error:", err);
+    return res.status(500).json({ success: false, error: "Server error: " + err.message });
+  }
+};
+
 module.exports = {
   addStock,
   getAllSequences,
@@ -1107,6 +1328,7 @@ module.exports = {
   deduplicateSkusRoute,
   updateSkuPrice,
   addStockBatch,
+  bulkAddStock,
   updateSkuPriceV2,
   getProductBatches,
 };

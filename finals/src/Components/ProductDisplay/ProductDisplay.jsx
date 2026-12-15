@@ -170,7 +170,8 @@ const ProductDisplay = ({ product, loading = false }) => {
   const imageRef = useRef(null);
   const [addingToCart, setAddingToCart] = useState(false);
   const [show360, setShow360] = useState(false);
-  const has3D = product?.model3d?.status === "ready" && (product.model3d.turntableFrames || []).length > 0;
+  const hasGlb = Boolean(product?.model3d?.glbUrl || product?.model3d?.taskId);
+  const has3D = product?.model3d?.status === "ready" && (hasGlb || (product.model3d.turntableFrames || []).length > 0);
 
   const touchZoomedRef = useRef(false);
   const [touchZoomed, setTouchZoomed] = useState(false);
@@ -587,10 +588,10 @@ const ProductDisplay = ({ product, loading = false }) => {
         <div className="productdisplay-img"
           ref={imgContainerRef}
           onMouseMove={handleMouseMove}
-          onMouseEnter={() => setIsZooming(true)}
+          onMouseEnter={() => !show360 && setIsZooming(true)}
           onMouseLeave={() => setIsZooming(false)}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}>
+          onTouchStart={(e) => { if (!show360) handleTouchStart(e); }}
+          onTouchEnd={(e) => { if (!show360) handleTouchEnd(e); }}>
           
           <div className="lifestyle-toggle">
             <button
@@ -610,7 +611,12 @@ const ProductDisplay = ({ product, loading = false }) => {
           </div>
 
           {show360 ? (
-            <Shoe360Viewer frames={product.model3d.turntableFrames} />
+            <Shoe360Viewer
+              productId={product.id}
+              poster={product.image}
+              hasGlb={hasGlb}
+              frames={product.model3d?.turntableFrames || []}
+            />
           ) : (
             <>
               <img

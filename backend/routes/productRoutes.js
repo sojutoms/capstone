@@ -5,6 +5,7 @@ const { requireRole, fetchUser } = require("../middleware/auth");
 const {
   getAllProducts,
   addProduct,
+  bulkAddProducts,
   editProduct,
   removeProduct,
   restoreProduct,
@@ -25,6 +26,7 @@ const adminAuth = requireRole("admin", "owner");
 
 router.get("/allproducts", getAllProducts);
 router.post("/addproduct", adminAuth, validate(["name", "category"]), validateProduct, addProduct);
+router.post("/bulk-addproducts", adminAuth, bulkAddProducts);
 router.post("/addcolorway", adminAuth, validate(["parentId", "name"]), addColorway);
 router.post("/editproduct", adminAuth, validate(["id"]), validateProduct, editProduct);
 router.post("/removeproduct", adminAuth, removeProduct);

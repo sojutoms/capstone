@@ -10,6 +10,16 @@ const REFUND_WINDOW_DAYS = 1;
 
 const cancellableStatuses = ["pending"];
 
+const CANCEL_REASONS = [
+  "Wrong shipping details / address",
+  "Ordered wrong size or item",
+  "Need to change payment method",
+  "Forgot to apply voucher / discount",
+  "Duplicate order",
+  "Found a better price / changed my mind",
+  "Other",
+];
+
 const normalizeStatus = (s) =>
   String(s || "").trim().toLowerCase().replace(/\s+/g, "_").replace(/-+/g, "_");
 
@@ -173,6 +183,10 @@ const OrderHistory = () => {
 
   useEffect(() => { fetchReviewedIds(); }, [fetchReviewedIds]);
   const [refundOpen, setRefundOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelNotes, setCancelNotes] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const [refundOrder, setRefundOrder] = useState(null);
   const [refundSubmitting, setRefundSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -396,19 +410,55 @@ const OrderHistory = () => {
     }
   };
 
-  const cancelOrder = async (order) => {
+  const openCancelModal = (order) => {
+    setCancelReason("");
+    setCancelNotes("");
+    setCancelError("");
+    setConfirmModal({ open: true, order });
+  };
+
+  const closeCancelModal = () => {
+    if (cancelling) return;
+    setConfirmModal({ open: false, order: null });
+    setCancelReason("");
+    setCancelNotes("");
+    setCancelError("");
+  };
+
+  const cancelOrder = async (order, reason, notes) => {
+    if (!reason) {
+      setCancelError("Please select a reason for cancellation.");
+      return;
+    }
+    if (reason === "Other" && !notes.trim()) {
+      setCancelError("Please specify your reason for cancelling.");
+      return;
+    }
+    setCancelling(true);
+    setCancelError("");
     try {
       const res = await fetch(`${API_BASE_URL}/order/${order.orderNumber}/cancel`, {
         method: "POST",
         headers: { "auth-token": localStorage.getItem("auth-token"), "Content-Type": "application/json" },
+        body: JSON.stringify({ reason, notes: notes.trim() }),
       });
       const data = await res.json();
       if (data.success) {
         addToast("success", "Order cancelled.");
+        if (data.order) {
+          setSelected((prev) => (prev && prev.orderNumber === order.orderNumber ? data.order : prev));
+        }
+        setConfirmModal({ open: false, order: null });
+        setCancelReason("");
+        setCancelNotes("");
         fetchOrders(currentPage);
+      } else {
+        setCancelError(data.error || "Failed to cancel order.");
       }
     } catch (err) {
-      addToast("error", "Failed to cancel order.");
+      setCancelError("Failed to cancel order.");
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -593,7 +643,7 @@ const OrderHistory = () => {
                   </div>
                 </div>
                 <div className="details-final-actions">
-                  {cancellableStatuses.includes(normalizeStatus(selected.status)) && <button className="pane-btn btn-danger" onClick={() => setConfirmModal({ open: true, order: selected })}>CANCEL ORDER</button>}
+                  {cancellableStatuses.includes(normalizeStatus(selected.status)) && <button className="pane-btn btn-danger" onClick={() => openCancelModal(selected)}>CANCEL ORDER</button>}
                   {canRequestRefund(selected) && <button className="pane-btn btn-refund" onClick={() => { setRefundOrder(selected); setRefundOpen(true); }}>REQUEST REFUND</button>}
                 </div>
               </div>
@@ -619,12 +669,62 @@ const OrderHistory = () => {
 
       {confirmModal.open && (
         <div className="confirm-modal">
-          <div className="confirm-modal-backdrop" onClick={() => setConfirmModal({ open: false, order: null })} />
-          <div className="confirm-modal-box">
-            <h4>Cancel Order?</h4>
+          <div className="confirm-modal-backdrop" onClick={closeCancelModal} />
+          <div className="confirm-modal-box cancel-reason-modal-box">
+            <h4>Cancel Order</h4>
+            <p className="cancel-modal-subtitle">
+              Order #{confirmModal.order?.orderNumber} — Please tell us why you're cancelling.
+            </p>
+
+            <div className="cancel-reason-list" role="radiogroup" aria-label="Cancellation reason">
+              {CANCEL_REASONS.map((r) => (
+                <label
+                  key={r}
+                  className={`cancel-reason-option ${cancelReason === r ? "selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="cancelReason"
+                    value={r}
+                    checked={cancelReason === r}
+                    onChange={() => { setCancelReason(r); setCancelError(""); }}
+                  />
+                  <span>{r}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="cancel-notes-group">
+              <label htmlFor="cancel-notes-input">
+                {cancelReason === "Other" ? "Please specify your reason *" : "Additional details (optional)"}
+              </label>
+              <textarea
+                id="cancel-notes-input"
+                rows={3}
+                maxLength={500}
+                placeholder={
+                  cancelReason === "Other"
+                    ? "Tell us why you want to cancel this order..."
+                    : "Anything else we should know..."
+                }
+                value={cancelNotes}
+                onChange={(e) => { setCancelNotes(e.target.value); setCancelError(""); }}
+              />
+            </div>
+
+            {cancelError && <p className="cancel-reason-error">{cancelError}</p>}
+
             <div className="confirm-modal-actions">
-              <button className="btn btn-secondary" onClick={() => setConfirmModal({ open: false, order: null })}>NO</button>
-              <button className="btn btn-danger" onClick={() => { cancelOrder(confirmModal.order); setConfirmModal({ open: false, order: null }); }}>YES</button>
+              <button className="btn btn-secondary" disabled={cancelling} onClick={closeCancelModal}>
+                KEEP ORDER
+              </button>
+              <button
+                className="btn btn-danger"
+                disabled={cancelling || !cancelReason || (cancelReason === "Other" && !cancelNotes.trim())}
+                onClick={() => cancelOrder(confirmModal.order, cancelReason, cancelNotes)}
+              >
+                {cancelling ? "CANCELLING..." : "CONFIRM CANCEL"}
+              </button>
             </div>
           </div>
         </div>

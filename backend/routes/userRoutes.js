@@ -31,6 +31,8 @@ const {
   resendOtp,
   redeemPoints,
   adminSetStaffPassword,
+  registerPushToken,
+  unregisterPushToken,
 } = require("../controllers/userController");
 
 // Auth
@@ -58,6 +60,10 @@ router.post("/user/send-change-password-otp", fetchUser, sendChangePasswordOtp);
 router.post("/user/send-email-change-otp", fetchUser, sendChangeEmailOtp);
 router.put("/user/confirm-email-change", fetchUser, confirmEmailChange);
 router.post("/redeempoints", fetchUser, redeemPoints);
+
+// Mobile push notification tokens
+router.post("/user/push-token", fetchUser, registerPushToken);
+router.delete("/user/push-token", fetchUser, unregisterPushToken);
 
 // Authenticated user delete (user deletes their own account)
 router.delete("/user", fetchUser, deleteUser);

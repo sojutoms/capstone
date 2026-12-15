@@ -1,5 +1,7 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
+import * as Notifications from "expo-notifications";
+import "./src/utils/pushNotifications";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
 import { setActiveRouteName } from "./src/navigation/activeRoute";
@@ -37,7 +39,36 @@ export default function App() {
 
 function AppContent() {
   const navigationRef = useRef(null);
+  const pendingNotifDataRef = useRef(null);
   const { colors } = useTheme();
+
+  const navigateFromNotification = (data) => {
+    const screen = data?.screen;
+    if (!screen) return;
+    if (!navigationRef.current?.isReady()) {
+      pendingNotifDataRef.current = data;
+      return;
+    }
+    if (screen === "OrderHistory" || screen === "Vouchers") {
+      navigationRef.current.navigate("Profile", { screen });
+    }
+  };
+
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      navigateFromNotification(response?.notification?.request?.content?.data);
+    });
+
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response) {
+          navigateFromNotification(response?.notification?.request?.content?.data);
+        }
+      })
+      .catch(() => {});
+
+    return () => sub.remove();
+  }, []);
 
   // Loaded once here (not per-screen) so every screen can use the web's
   // actual typefaces — Bebas Neue for headings/buttons, Outfit for body —
@@ -83,7 +114,14 @@ function AppContent() {
               <NavigationContainer
                 ref={navigationRef}
                 theme={navTheme}
-                onReady={() => setActiveRouteName(navigationRef.current?.getCurrentRoute()?.name ?? null)}
+                onReady={() => {
+                  setActiveRouteName(navigationRef.current?.getCurrentRoute()?.name ?? null);
+                  if (pendingNotifDataRef.current) {
+                    const data = pendingNotifDataRef.current;
+                    pendingNotifDataRef.current = null;
+                    navigateFromNotification(data);
+                  }
+                }}
                 onStateChange={() => setActiveRouteName(navigationRef.current?.getCurrentRoute()?.name ?? null)}
               >
                 <AppNavigator />

@@ -9,6 +9,7 @@ import { Toasts, useToastManager } from "../Shared/ToastManager";
 import StockIndicator from "../Shared/StockIndicator";
 import ColorwayTab from "./ColorwayTab";
 import StockTab from "./StockTab";
+import BulkImportTab from "./BulkImportTab";
 import Model3DPanel from "../Model3D/Model3DPanel";
 
 const EditIcon = () => (
@@ -693,6 +694,7 @@ const ProductManagement = () => {
         {CAN.addProducts && <button className={`page-btn ${tab === "add" ? "active" : ""}`} onClick={() => setTab("add")}>Add Product</button>}
         {CAN.addProducts && <button className={`page-btn ${tab === "colorway" ? "active" : ""}`} onClick={() => setTab("colorway")}>Add Colorway</button>}
         {CAN.addStock && <button className={`page-btn ${tab === "addstock" ? "active" : ""}`} onClick={() => setTab("addstock")}>Add Stock</button>}
+        {(CAN.addProducts || CAN.addStock) && <button className={`page-btn ${tab === "bulk" ? "active" : ""}`} onClick={() => setTab("bulk")}>Bulk Import</button>}
         {CAN.manageCategories && <button className={`page-btn ${tab === "categories" ? "active" : ""}`} onClick={() => setTab("categories")}>Categories & Brands</button>}
       </div>
 
@@ -816,6 +818,22 @@ const ProductManagement = () => {
             onStockUpdated={() => { fetchProducts(); fetchSequences(); }}
           />
           : <div className="access-denied">You don't have permission to update stock.</div>
+      )}
+
+      {tab === "bulk" && (
+        (CAN.addProducts || CAN.addStock)
+          ? <BulkImportTab
+            allproducts={allproducts}
+            categories={categories}
+            brands={brands}
+            shoeSizes={shoeSizes}
+            getEffectiveSizes={getEffectiveSizes}
+            showToast={showToast}
+            onImported={() => { fetchProducts(); fetchSequences(); }}
+            canAddProducts={CAN.addProducts}
+            canAddStock={CAN.addStock}
+          />
+          : <div className="access-denied">You don't have permission to bulk import.</div>
       )}
 
       {tab === "categories" && (

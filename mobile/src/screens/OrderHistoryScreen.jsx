@@ -372,6 +372,113 @@ function Timeline({ status, styles }) {
 
 // ─── Refund Modal ─────────────────────────────────────────────────────────────
 
+// Matches web's OrderHistory.jsx cancellation reason options exactly.
+const CANCEL_REASONS = [
+  "Wrong shipping details / address",
+  "Ordered wrong size or item",
+  "Need to change payment method",
+  "Forgot to apply voucher / discount",
+  "Duplicate order",
+  "Found a better price / changed my mind",
+  "Other",
+];
+
+function CancelOrderModal({ visible, order, onClose, onSubmit, submitting, styles, colors }) {
+  const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (visible) { setReason(""); setNotes(""); setError(""); }
+  }, [visible]);
+
+  const handleSubmit = () => {
+    if (submitting) return;
+    if (!reason) {
+      setError("Please select a reason for cancellation.");
+      return;
+    }
+    if (reason === "Other" && !notes.trim()) {
+      setError("Please specify your reason for cancelling.");
+      return;
+    }
+    setError("");
+    onSubmit(reason, notes.trim());
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalOverlay}>
+        <View style={[styles.modalSheet, { maxHeight: "85%" }]}>
+          <View style={styles.modalHandle} />
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Text style={styles.modalTitle}>CANCEL ORDER</Text>
+            {order && (
+              <Text style={styles.modalSubtitle}>
+                Order #{order.orderNumber} — Please tell us why you're cancelling.
+              </Text>
+            )}
+
+            <Text style={styles.inputLabel}>REASON *</Text>
+            <View style={styles.reasonList}>
+              {CANCEL_REASONS.map((r) => (
+                <TouchableOpacity
+                  key={r}
+                  style={[styles.reasonOption, reason === r && styles.reasonOptionSelected]}
+                  onPress={() => { setReason(r); setError(""); }}
+                >
+                  <View style={[styles.radioCircle, reason === r && styles.radioCircleFilled]} />
+                  <Text style={[styles.reasonText, reason === r && styles.reasonTextSelected]}>{r}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text style={[styles.inputLabel, { marginTop: 14 }]}>
+              {reason === "Other" ? "SPECIFY REASON *" : "ADDITIONAL DETAILS (OPTIONAL)"}
+            </Text>
+            <TextInput
+              style={styles.reviewInput}
+              placeholder={
+                reason === "Other"
+                  ? "Tell us why you want to cancel this order…"
+                  : "Anything else we should know…"
+              }
+              placeholderTextColor={colors.textMuted}
+              multiline
+              maxLength={500}
+              value={notes}
+              onChangeText={(v) => { setNotes(v); setError(""); }}
+            />
+
+            {!!error && <Text style={styles.reviewErrorText}>{error}</Text>}
+          </ScrollView>
+
+          <View style={styles.modalActions}>
+            <TouchableOpacity style={styles.modalBtnSecondary} onPress={onClose} disabled={submitting}>
+              <Text style={styles.modalBtnSecondaryText}>KEEP ORDER</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.modalBtnPrimary,
+                { backgroundColor: "#e53935" },
+                (submitting || !reason || (reason === "Other" && !notes.trim())) && styles.modalBtnDisabled,
+              ]}
+              onPress={handleSubmit}
+              disabled={submitting || !reason || (reason === "Other" && !notes.trim())}
+              activeOpacity={0.85}
+            >
+              {submitting
+                ? <ActivityIndicator size="small" color="#fff" />
+                : <Text style={[styles.modalBtnPrimaryText, { color: "#fff" }]}>CONFIRM CANCEL</Text>
+              }
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 // Matches web's RefundModal.jsx select options exactly.
 const REFUND_REASONS = [
   "Item not as described",
@@ -850,6 +957,10 @@ export default function OrderHistoryScreen({ navigation }) {
   const [refundOrder, setRefundOrder]         = useState(null);
   const [refundSubmitting, setRefundSubmitting] = useState(false);
 
+  const [cancelVisible, setCancelVisible]         = useState(false);
+  const [cancelOrderTarget, setCancelOrderTarget] = useState(null);
+  const [cancelSubmitting, setCancelSubmitting]   = useState(false);
+
   // Payment retry (PayMongo hosted checkout) — opened in the external
   // browser rather than an in-app WebView (that native module isn't linked
   // in this dev build); auto-verifies once the user comes back to the app.
@@ -987,43 +1098,41 @@ export default function OrderHistoryScreen({ navigation }) {
 
   // ── Cancel ──
 
-  const cancelOrder = async (order) => {
-    Alert.alert(
-      "Cancel Order",
-      `Cancel Order #${order.orderNumber}?`,
-      [
-        { text: "No", style: "cancel" },
-        {
-          text: "Yes, Cancel",
-          style: "destructive",
-          onPress: async () => {
-            setLoadingIds((p) => [...p, order.orderNumber]);
-            try {
-              const res = await fetch(`${BASE_URL}/order/${order.orderNumber}/cancel`, {
-                method: "POST",
-                headers: { "auth-token": userToken, "Content-Type": "application/json" },
-              });
-              const data = await res.json();
-              if (data.success) {
-                addToast("success", "Order cancelled successfully.");
-                if (data.order) {
-                  setSelected((prev) => (prev && prev.orderNumber === order.orderNumber ? data.order : prev));
-                } else {
-                  setDetailVisible(false);
-                }
-                fetchOrders(currentPage, statusFilter);
-              } else {
-                addToast("error", data.error || "Failed to cancel.");
-              }
-            } catch {
-              addToast("error", "Failed to cancel order.");
-            } finally {
-              setLoadingIds((p) => p.filter((id) => id !== order.orderNumber));
-            }
-          },
-        },
-      ]
-    );
+  const cancelOrder = (order) => {
+    setDetailVisible(false);
+    setCancelOrderTarget(order);
+    setCancelVisible(true);
+  };
+
+  const submitCancelOrder = async (reason, notes) => {
+    if (!cancelOrderTarget) return;
+    const order = cancelOrderTarget;
+    setCancelSubmitting(true);
+    setLoadingIds((p) => [...p, order.orderNumber]);
+    try {
+      const res = await fetch(`${BASE_URL}/order/${order.orderNumber}/cancel`, {
+        method: "POST",
+        headers: { "auth-token": userToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ reason, notes }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        addToast("success", "Order cancelled successfully.");
+        setCancelVisible(false);
+        setCancelOrderTarget(null);
+        if (data.order) {
+          setSelected((prev) => (prev && prev.orderNumber === order.orderNumber ? data.order : prev));
+        }
+        fetchOrders(currentPage, statusFilter);
+      } else {
+        addToast("error", data.error || "Failed to cancel.");
+      }
+    } catch {
+      addToast("error", "Failed to cancel order.");
+    } finally {
+      setCancelSubmitting(false);
+      setLoadingIds((p) => p.filter((id) => id !== order.orderNumber));
+    }
   };
 
   // ── Refund ──
@@ -1354,6 +1463,17 @@ export default function OrderHistoryScreen({ navigation }) {
         retryingId={retryingId}
         onCancel={cancelOrder}
         cancelling={!!selected && loadingIds.includes(selected.orderNumber)}
+        styles={styles}
+        colors={colors}
+      />
+
+      {/* Cancel Order Reason Modal */}
+      <CancelOrderModal
+        visible={cancelVisible}
+        order={cancelOrderTarget}
+        onClose={() => { if (!cancelSubmitting) { setCancelVisible(false); setCancelOrderTarget(null); } }}
+        onSubmit={submitCancelOrder}
+        submitting={cancelSubmitting}
         styles={styles}
         colors={colors}
       />

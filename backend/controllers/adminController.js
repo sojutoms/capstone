@@ -13,6 +13,7 @@ const {
 } = require("./securityController");
 const AuditLog = require("../models/AuditLog");
 const LoginAttempt = require("../models/LoginAttempt");
+const { sendPushToUser } = require("../utils/pushNotifications");
 
 const ADMIN_MAX_FAILED_LOGINS = 5;
 const ADMIN_LOCKOUT_MS = 10 * 60 * 1000;
@@ -949,6 +950,12 @@ const giveVoucher = async (req, res) => {
     await user.save();
 
     const saved = user.vouchers[user.vouchers.length - 1];
+
+    sendPushToUser(String(user._id), {
+      title: `New Voucher: ${saved.title}`,
+      body: `You received ${saved.discountPercent}% off! Use code ${saved.code} at checkout.`,
+      data: { screen: "Vouchers", voucherCode: saved.code },
+    });
 
     return res.json({
       success: true,

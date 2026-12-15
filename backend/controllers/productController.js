@@ -497,8 +497,199 @@ const addColorway = async (req, res) => {
   }
 };
 
+// ─── POST /bulk-addproducts ──────────────────────────────────────────────────
+// Creates multiple products (e.g. 5 Nike + 5 Adidas shoes, plus bags/watches)
+// in one validated batch transaction. All rows are validated up front so a bad
+// row won't leave a half-imported batch behind.
+const bulkAddProducts = async (req, res) => {
+  try {
+    const incomingList = Array.isArray(req.body?.products) ? req.body.products : null;
+    if (!incomingList || incomingList.length === 0) {
+      return res.status(400).json({ success: false, error: "Please provide at least one product to import." });
+    }
+    if (incomingList.length > 200) {
+      return res.status(400).json({ success: false, error: "Maximum 200 products per bulk import." });
+    }
+
+    let adminEmail = req.user?.email || null;
+    if (!adminEmail) {
+      try {
+        const token = req.header("auth-token") || "";
+        const payload = jwt.verify(token, JWT_SECRET);
+        adminEmail = payload.email || null;
+      } catch { }
+    }
+
+    const rowErrors = [];
+    const prepared = [];
+
+    incomingList.forEach((raw, idx) => {
+      const rowNum = idx + 1;
+      const name = String(raw?.name || "").trim();
+      const category = String(raw?.category || "").toLowerCase().trim();
+      const brand = normalizeBrandSlug(raw?.brand);
+      const description = String(raw?.description || "").trim();
+      const image = String(raw?.image || "").trim();
+      const subImages = Array.isArray(raw?.subImages) ? raw.subImages.filter(Boolean) : [];
+      const featured = Boolean(raw?.featured);
+
+      if (!name) {
+        rowErrors.push({ row: rowNum, name: "", error: "Product name is required." });
+        return;
+      }
+      if (!category) {
+        rowErrors.push({ row: rowNum, name, error: "Category is required." });
+        return;
+      }
+
+      const isSimple = SIMPLE_CATEGORIES.includes(category);
+      if (isSimple) {
+        const stockNum = Number(raw?.stock);
+        const priceNum = Number(raw?.price);
+        if (!Number.isInteger(stockNum) || stockNum < 1) {
+          rowErrors.push({ row: rowNum, name, error: "Stock must be a whole number (min 1)." });
+          return;
+        }
+        if (!Number.isFinite(priceNum) || priceNum < 0) {
+          rowErrors.push({ row: rowNum, name, error: "Valid price is required." });
+          return;
+        }
+        prepared.push({
+          isSimple: true,
+          name,
+          category,
+          brand: "",
+          subCategories: [],
+          description,
+          image,
+          subImages,
+          featured,
+          stock: stockNum,
+          price: priceNum,
+          sizes: [],
+        });
+      } else {
+        const sizesArray = normalizeSizesToArray(raw?.sizes || []);
+        const invalidSize = sizesArray.find(
+          (s) => !s.size || !Number.isInteger(Number(s.quantity)) || Number(s.quantity) < 1 || !Number.isFinite(Number(s.price)) || Number(s.price) <= 0
+        );
+        if (sizesArray.length === 0) {
+          rowErrors.push({ row: rowNum, name, error: "At least one size with whole-number qty ≥ 1 and price > 0 is required." });
+          return;
+        }
+        if (invalidSize) {
+          rowErrors.push({ row: rowNum, name, error: `Invalid size entry "${invalidSize.size || "?"}" — qty must be a whole number ≥ 1 and price > 0.` });
+          return;
+        }
+        const totalStock = sizesArray.reduce((sum, s) => sum + Math.floor(Number(s.quantity || 0)), 0);
+        prepared.push({
+          isSimple: false,
+          name,
+          category,
+          brand,
+          subCategories: sanitizeSubCategories(raw?.subCategories),
+          description,
+          image,
+          subImages,
+          featured,
+          stock: totalStock,
+          price: sizesArray[0]?.price || 0,
+          sizes: sizesArray,
+        });
+      }
+    });
+
+    if (rowErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: `${rowErrors.length} row(s) failed validation. Fix them and try again.`,
+        rowErrors,
+      });
+    }
+
+    const last = await Product.findOne({}).sort({ id: -1 }).lean();
+    let nextId = last && last.id ? last.id + 1 : 1;
+
+    const created = [];
+    let totalUnits = 0;
+
+    for (const item of prepared) {
+      const id = nextId++;
+      const skuNumber = await getNextSkuNumber();
+
+      const productDoc = new Product({
+        id,
+        skuNumber,
+        category: item.category,
+        brand: item.brand,
+        subCategories: item.subCategories,
+        colorways: [],
+        name: item.name,
+        image: item.image,
+        subImages: item.subImages,
+        description: item.description,
+        price: item.price,
+        stock: item.stock,
+        sizes: item.sizes,
+        available: item.stock > 0,
+        featured: item.featured,
+      });
+
+      await productDoc.save();
+
+      if (item.isSimple) {
+        const seqRange = await getNextSequences(item.stock);
+        const inserts = Array.from({ length: item.stock }).map((_, i) => ({
+          sequenceNumber: seqRange.start + i,
+          productId: productDoc.id,
+          skuNumber,
+          productItemId: i + 1,
+          productName: productDoc.name,
+          productImage: productDoc.image || "",
+          productPrice: item.price,
+          category: item.category,
+          brand: "",
+          size: "—",
+          status: "available",
+          addedDate: new Date(),
+          consignedBy: adminEmail,
+        }));
+        await ShoeSequence.insertMany(inserts);
+      } else {
+        await createSkusForProduct(productDoc.id, { sizesOverride: item.sizes, consignedBy: adminEmail });
+      }
+
+      totalUnits += item.stock;
+      created.push({
+        id: productDoc.id,
+        skuNumber,
+        name: productDoc.name,
+        category: productDoc.category,
+        brand: productDoc.brand,
+        stock: item.stock,
+      });
+    }
+
+    writeAudit("product_bulk_add", req, {
+      importedCount: created.length,
+      totalUnits,
+      productIds: created.map((c) => c.id),
+    });
+
+    return res.json({
+      success: true,
+      importedCount: created.length,
+      totalUnits,
+      products: created,
+    });
+  } catch (err) {
+    console.error("Bulk add products error:", err);
+    return res.status(500).json({ success: false, error: "Server error: " + err.message });
+  }
+};
+
 module.exports = {
-  getAllProducts, addProduct, editProduct, removeProduct, restoreProduct, getFeatured,
+  getAllProducts, addProduct, bulkAddProducts, editProduct, removeProduct, restoreProduct, getFeatured,
   getNewCollections, addColorway,
   fixSizes, fixAllSizes, migrateSizesWithPrices, migrateSkuNumbers,
   addReview, getReviews, getMyReviews

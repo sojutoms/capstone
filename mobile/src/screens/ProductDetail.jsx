@@ -110,6 +110,7 @@ export default function ProductDetailScreen({ route }) {
   const [selectedSize,     setSelectedSize]     = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [show360, setShow360] = useState(false);
+  const [interacting360, setInteracting360] = useState(false);
   const [reviews,          setReviews]          = useState([]);
   const [loadingReviews,   setLoadingReviews]   = useState(true);
   const [sizeGuideVisible, setSizeGuideVisible] = useState(false);
@@ -141,8 +142,9 @@ export default function ProductDetailScreen({ route }) {
   }
 
   const images = [product.image, ...(product.subImages || [])].filter(Boolean);
+  const hasGlb = Boolean(product.model3d?.glbUrl || product.model3d?.taskId);
   const has3D =
-    product.model3d?.status === "ready" && (product.model3d.turntableFrames || []).length > 0;
+    product.model3d?.status === "ready" && (hasGlb || (product.model3d.turntableFrames || []).length > 0);
 
   /* ── fetch reviews ── */
   useEffect(() => { fetchReviews(); }, [product?.id]);
@@ -314,6 +316,7 @@ export default function ProductDetailScreen({ route }) {
       </View>
 
       <ScrollView
+        scrollEnabled={!interacting360}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: TAB_BAR_CLEARANCE }}
         refreshControl={
@@ -326,7 +329,14 @@ export default function ProductDetailScreen({ route }) {
             a 3D model exists ══ */}
         <View style={s.heroWrapper}>
           {has3D && show360 ? (
-            <Shoe360Viewer frames={product.model3d.turntableFrames} height={HERO_H} />
+            <Shoe360Viewer
+              productId={product.id}
+              poster={product.image}
+              hasGlb={hasGlb}
+              frames={product.model3d?.turntableFrames || []}
+              height={HERO_H}
+              onInteractionChange={setInteracting360}
+            />
           ) : (
             <>
               <FlatList
