@@ -1,8 +1,11 @@
-import React from "react";
+import React, { useContext, useState } from "react";
 import PropTypes from "prop-types";
 import "./Item.css";
 import { Link, useNavigate } from "react-router-dom";
 import { getDisplayPrice } from "../../utils/price";
+import { formatBrandLabel, getProductInventory } from "../../utils/productMeta";
+import { ShopContext } from "../../Context/ShopContext";
+import { showToast } from "../../utils/toast";
 
 const formatPriceNumber = (num) => {
   if (!Number.isFinite(num) || num <= 0) return null;
@@ -14,50 +17,81 @@ const formatPriceNumber = (num) => {
 };
 
 const Item = (props) => {
-  // Same lowest in-stock price the shop filter/sort uses (utils/price.js).
+  const { addToCart } = useContext(ShopContext) || {};
   const lowest = getDisplayPrice(props);
   const formattedLowest = formatPriceNumber(lowest);
 
-  const [isHovered, setIsHovered] = React.useState(false);
-  const [tilt, setTilt] = React.useState({ x: 0, y: 0 });
+  const [isHovered, setIsHovered] = useState(false);
+  const [sizePickerOpen, setSizePickerOpen] = useState(false);
+  const [addingSize, setAddingSize] = useState(null);
   const navigate = useNavigate();
 
-  const handleMouseMove = (e) => {
-    const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - left) / width - 0.5;
-    const y = (e.clientY - top) / height - 0.5;
-    setTilt({ x: x * 15, y: y * -15 });
-
-    const shineX = (e.clientX - left) / width * 100;
-    const shineY = (e.clientY - top) / height * 100;
-    e.currentTarget.style.setProperty('--shine-x', `${shineX}%`);
-    e.currentTarget.style.setProperty('--shine-y', `${shineY}%`);
-  };
+  const inventory = getProductInventory(props);
+  const brandLabel = formatBrandLabel(props.brand, props.category);
 
   const handleMouseLeave = () => {
     setIsHovered(false);
-    setTilt({ x: 0, y: 0 });
+    setSizePickerOpen(false);
   };
 
-  const handleSizeClick = (e, size) => {
+  const handleQuickAddTrigger = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    window.scrollTo(0, 0);
-    navigate(`/product/${props.id}`, { state: { initialSize: size } });
+    if (inventory.isSoldOut) return;
+
+    if (inventory.hasSizedVariants && inventory.inStockSizes.length > 0) {
+      setSizePickerOpen(true);
+      return;
+    }
+
+    if (!localStorage.getItem("auth-token")) {
+      navigate("/login");
+      return;
+    }
+
+    if (typeof addToCart === "function") {
+      setAddingSize("one");
+      const res = await addToCart(props.id, null);
+      setAddingSize(null);
+      if (res?.success) {
+        showToast("success", `Added ${props.name} to your bag.`);
+      }
+    }
   };
 
+  const handlePickSize = async (e, size) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!localStorage.getItem("auth-token")) {
+      window.scrollTo(0, 0);
+      navigate(`/product/${props.id}`, { state: { initialSize: size } });
+      return;
+    }
+
+    if (typeof addToCart === "function") {
+      setAddingSize(size);
+      const res = await addToCart(props.id, size);
+      setAddingSize(null);
+      if (res?.success) {
+        showToast("success", `Added ${props.name} (Size ${size}) to your bag.`);
+        setSizePickerOpen(false);
+      }
+    }
+  };
+
+  const activeImage =
+    isHovered && props.subImages && props.subImages.length > 0
+      ? props.subImages[0]
+      : props.image;
+
   return (
-    <div 
-      className={`item ${isHovered ? 'is-hovered' : ''}`} 
-      aria-label={props.name || "product"}
+    <article
+      className={`item ${isHovered ? "is-hovered" : ""} ${
+        inventory.isSoldOut ? "is-sold-out" : ""
+      }`}
       onMouseEnter={() => setIsHovered(true)}
-      onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      style={{
-        transform: isHovered 
-          ? `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateY(-10px)` 
-          : 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateY(0)'
-      }}
     >
       <Link
         to={`/product/${props.id}`}
@@ -65,73 +99,98 @@ const Item = (props) => {
         onClick={() => window.scrollTo(0, 0)}
       >
         <div className="item-image-wrapper">
-          {props.isNew && <span className="new-badge">New</span>}
-          {!props.isNew && props.isJustIn && (
-            <span className="just-in-badge">Just In</span>
-          )}
-          {!props.isNew && !props.isJustIn && props.isTopSellerInBrand && (
-            <span className="bestseller-badge">Best Seller</span>
+          {inventory.badge && (
+            <span className={`item-badge item-badge--${inventory.badge.type}`}>
+              {inventory.badge.label}
+            </span>
           )}
 
           <img
-            src={(isHovered && props.subImages && props.subImages.length > 0) ? props.subImages[0] : props.image}
-            alt={props.name || "product image"}
-            className={`item-image ${isHovered && props.subImages?.length > 0 ? 'item-image--alt' : ''}`}
-            style={{
-              transform: isHovered ? 'scale(1.15) translateY(-15px) translateZ(50px)' : 'scale(1) translateY(0) translateZ(0)',
-              transition: 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
-              filter: isHovered ? 'drop-shadow(0 20px 40px rgba(0,0,0,0.5))' : 'none'
-            }}
+            src={activeImage}
+            alt={props.name || "Product photo"}
+            className={`item-image ${
+              isHovered && props.subImages?.length > 0 ? "item-image--alt" : ""
+            }`}
+            loading="lazy"
           />
 
-          {((Array.isArray(props.sizes) && props.sizes.filter(s => s.quantity > 0).length > 0) || 
-            (props.sizes && typeof props.sizes === 'object' && Object.keys(props.sizes).length > 0)) && (
-            <div className="item-size-overlay">
-              <span className="size-overlay-title">Select Size</span>
+          {!inventory.isSoldOut && !sizePickerOpen && (
+            <div className="item-quick-add-bar">
+              <button
+                type="button"
+                className="item-quick-add-btn"
+                onClick={handleQuickAddTrigger}
+                disabled={addingSize === "one"}
+              >
+                {addingSize === "one"
+                  ? "ADDING..."
+                  : inventory.hasSizedVariants && inventory.inStockSizes.length > 0
+                  ? "QUICK ADD · PICK SIZE"
+                  : "QUICK ADD"}
+              </button>
+            </div>
+          )}
+
+          {sizePickerOpen && inventory.inStockSizes.length > 0 && (
+            <div
+              className="item-size-picker"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            >
+              <div className="item-size-picker-head">
+                <span className="size-overlay-title">SELECT SIZE</span>
+                <button
+                  type="button"
+                  className="item-size-close"
+                  aria-label="Close size picker"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSizePickerOpen(false);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
               <div className="size-list-mini">
-                {Array.isArray(props.sizes) ? (
-                  props.sizes.filter(s => s.quantity > 0).slice(0, 5).map((s, idx) => (
-                    <span
-                      key={idx}
-                      className="mini-size-item"
-                      onClick={(e) => handleSizeClick(e, s.size)}
-                    >
-                      {s.size}
-                    </span>
-                  ))
-                ) : props.sizes && typeof props.sizes === 'object' ? (
-                  Object.entries(props.sizes).filter(([_, v]) => (typeof v === 'object' ? v.quantity : v) > 0).slice(0, 5).map(([k], idx) => (
-                    <span
-                      key={idx}
-                      className="mini-size-item"
-                      onClick={(e) => handleSizeClick(e, k)}
-                    >
-                      {k}
-                    </span>
-                  ))
-                ) : null}
-                {((Array.isArray(props.sizes) ? props.sizes.filter(s => s.quantity > 0).length : Object.keys(props.sizes || {}).length) > 5) && (
-                  <span className="mini-size-item mini-size-more">+</span>
-                )}
+                {inventory.inStockSizes.slice(0, 8).map((s) => (
+                  <button
+                    type="button"
+                    key={s.size}
+                    className="mini-size-item"
+                    disabled={addingSize === s.size}
+                    onClick={(e) => handlePickSize(e, s.size)}
+                  >
+                    {addingSize === s.size ? "…" : s.size}
+                  </button>
+                ))}
               </div>
             </div>
           )}
         </div>
 
         <div className="item-info">
-          <p className="item-name">{props.name}</p>
-          <div className="item-prices">
+          <div className="item-info-top">
+            <span className="item-brand">{brandLabel}</span>
+            <h3 className="item-name">{props.name}</h3>
+          </div>
+          <div className="item-meta-row">
             <div className="item-price-new">
               {formattedLowest ? (
                 formattedLowest
               ) : (
-                <span className="price-unavailable">Price unavailable</span>
+                <span className="price-unavailable">Price TBD</span>
               )}
             </div>
+            {inventory.specHint && (
+              <span className="item-spec-hint">{inventory.specHint}</span>
+            )}
           </div>
         </div>
       </Link>
-    </div>
+    </article>
   );
 };
 
@@ -139,7 +198,11 @@ Item.propTypes = {
   id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   name: PropTypes.string,
   image: PropTypes.string,
-  sizes: PropTypes.object,
+  brand: PropTypes.string,
+  category: PropTypes.string,
+  stock: PropTypes.number,
+  available: PropTypes.bool,
+  sizes: PropTypes.oneOfType([PropTypes.object, PropTypes.array]),
   new_price: PropTypes.oneOfType([PropTypes.string, PropTypes.number, PropTypes.object]),
   price: PropTypes.oneOfType([PropTypes.string, PropTypes.number, PropTypes.object]),
   isNew: PropTypes.bool,
@@ -150,6 +213,10 @@ Item.propTypes = {
 Item.defaultProps = {
   name: "",
   image: "",
+  brand: "",
+  category: "",
+  stock: undefined,
+  available: true,
   sizes: {},
   new_price: undefined,
   price: undefined,

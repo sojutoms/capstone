@@ -3,6 +3,8 @@ import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "./CSS/LoginSignup.css";
 import API_BASE_URL from "../services/api";
+import macroPhoto from "../Components/Assets/Editorial/hero_aj1.jpg";
+import brandLogo from "../Components/Assets/logo.png";
 
 const passwordRules = [
   { key: "length", label: "At least 8 characters", test: (p) => p.length >= 8 },
@@ -44,6 +46,21 @@ const TERMS_CONTENT = {
   },
 };
 
+const EyeIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
+  </svg>
+);
+
+const EyeOffIcon = ({ size = 18 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.9 21.9 0 0 1 5.06-6.06" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M1 1l22 22" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M9.88 9.88A3 3 0 0 0 14.12 14.12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
 const LegalModal = ({ type, onClose, onAgree, agreed }) => {
   const content = TERMS_CONTENT[type];
   const scrollRef = useRef(null);
@@ -75,7 +92,7 @@ const LegalModal = ({ type, onClose, onAgree, agreed }) => {
       <div className="ls-modal-card" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
         <div className="ls-modal-header">
           <h2 id="legal-modal-title" className="ls-modal-title">{content.title}</h2>
-          <button className="ls-modal-close" onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className="ls-modal-close" onClick={onClose} aria-label="Close legal dialog">✕</button>
         </div>
         {!scrolledToBottom && (
           <div className="ls-modal-scroll-hint">
@@ -107,6 +124,7 @@ const LegalModal = ({ type, onClose, onAgree, agreed }) => {
             </span>
           </label>
           <button
+            type="button"
             className={`ls-modal-confirm-btn${!internalChecked ? " ls-modal-confirm-btn--disabled" : ""}`}
             onClick={handleConfirm}
             disabled={!internalChecked}
@@ -129,11 +147,18 @@ const MultiOtpInput = ({ value, length = 6, onChange, error }) => {
 
   const handleChange = (e, idx) => {
     const digit = e.target.value.replace(/\D/g, "");
-    if (!digit) { const a = value.split(""); a[idx] = ""; onChange(a.join("").slice(0, length)); return; }
+    if (!digit) {
+      const a = value.split("");
+      a[idx] = "";
+      onChange(a.join("").slice(0, length));
+      return;
+    }
     const char = digit[0];
     const newArr = value.split("");
     newArr[idx] = char;
-    digit.slice(1).split("").forEach((c, i) => { if (idx + 1 + i < length) newArr[idx + 1 + i] = c; });
+    digit.slice(1).split("").forEach((c, i) => {
+      if (idx + 1 + i < length) newArr[idx + 1 + i] = c;
+    });
     const newVal = newArr.join("").slice(0, length);
     onChange(newVal);
     let next = idx + 1;
@@ -165,15 +190,22 @@ const MultiOtpInput = ({ value, length = 6, onChange, error }) => {
     <div className="ls-otp-wrapper">
       <div className="ls-otp-boxes" onPaste={handlePaste}>
         {Array.from({ length }).map((_, idx) => (
-          <input key={idx} ref={(el) => (inputsRef.current[idx] = el)}
+          <input
+            key={idx}
+            ref={(el) => (inputsRef.current[idx] = el)}
             className={["ls-otp-box", digits[idx] ? "ls-otp-box--filled" : "", error ? "ls-otp-box--error" : ""].filter(Boolean).join(" ")}
-            inputMode="numeric" pattern="\d{1}" maxLength={1} value={digits[idx] || ""}
-            onChange={(e) => handleChange(e, idx)} onKeyDown={(e) => handleKeyDown(e, idx)}
-            onFocus={(e) => e.target.select()} aria-label={`OTP digit ${idx + 1}`}
+            inputMode="numeric"
+            pattern="\d{1}"
+            maxLength={1}
+            value={digits[idx] || ""}
+            onChange={(e) => handleChange(e, idx)}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
+            onFocus={(e) => e.target.select()}
+            aria-label={`OTP digit ${idx + 1}`}
           />
         ))}
       </div>
-      {error && <p className="ls-error ls-error--center">{error}</p>}
+      {error && <p className="ls-error ls-error--center" role="alert">{error}</p>}
     </div>
   );
 };
@@ -216,17 +248,12 @@ const ResendOtpButton = ({ email, type, onResendSuccess, initialCooldownSeconds 
         toast.success("New OTP sent to your email!");
         const newAttempts = resendAttempts + 1;
         setResendAttempts(newAttempts);
-
-        const nextCooldown = data.nextCooldownSeconds ||
-          (newAttempts === 1 ? 120 : 180);
+        const nextCooldown = data.nextCooldownSeconds || (newAttempts === 1 ? 120 : 180);
         setCountdown(nextCooldown);
-
         if (onResendSuccess) onResendSuccess();
       } else {
         const serverRemaining = data.remainingSeconds;
-        if (serverRemaining && serverRemaining > 0) {
-          setCountdown(serverRemaining);
-        }
+        if (serverRemaining && serverRemaining > 0) setCountdown(serverRemaining);
         toast.error(data.errors || "Failed to resend OTP. Please try again.");
       }
     } catch {
@@ -240,22 +267,14 @@ const ResendOtpButton = ({ email, type, onResendSuccess, initialCooldownSeconds 
 
   return (
     <div className="ls-resend-row">
-      <span className="ls-resend-label">Didn't receive the code?</span>
+      <span className="ls-resend-label">Didn&apos;t receive the code?</span>
       {canResend ? (
-        <button
-          type="button"
-          className="ls-link-btn ls-resend-btn"
-          onClick={handleResend}
-        >
+        <button type="button" className="ls-link-btn" onClick={handleResend}>
           Resend OTP
         </button>
       ) : (
         <span className="ls-resend-countdown">
-          {isResending ? (
-            <span className="ls-resend-sending">Sending…</span>
-          ) : (
-            <>Resend in <strong className="countdown">{formatTime(countdown)}</strong></>
-          )}
+          {isResending ? "Sending…" : <>Resend in <strong>{formatTime(countdown)}</strong></>}
         </span>
       )}
     </div>
@@ -265,83 +284,78 @@ const ResendOtpButton = ({ email, type, onResendSuccess, initialCooldownSeconds 
 const getPasswordStrength = (pw) => {
   if (!pw) return "";
   let s = 0;
-  if (pw.length >= 6) s++; if (pw.length >= 10) s++;
-  if (/[A-Z]/.test(pw)) s++; if (/[a-z]/.test(pw)) s++;
-  if (/\d/.test(pw)) s++; if (/[^A-Za-z0-9]/.test(pw)) s++;
-  if (s <= 2) return "Weak"; if (s <= 4) return "Medium"; return "Strong";
+  if (pw.length >= 6) s++;
+  if (pw.length >= 10) s++;
+  if (/[A-Z]/.test(pw)) s++;
+  if (/[a-z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw)) s++;
+  if (s <= 2) return "Weak";
+  if (s <= 4) return "Medium";
+  return "Strong";
 };
 
-const BrandPanel = () => (
-  <div className="ls-brand-inner">
-    <div className="ls-brand-top">
-      <div className="ls-brand-logo-wrap">
-        <div className="ls-brand-logo-box">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <text x="14" y="22" textAnchor="middle" fontFamily="'Barlow Condensed', sans-serif" fontWeight="900" fontSize="24" fill="var(--bg-primary)" letterSpacing="-1">GS</text>
-          </svg>
-        </div>
-        <div className="ls-brand-logo-name">
-          <span className="ls-brand-title">GoodSoles</span>
-          <span className="ls-brand-subtitle">PH — Est. 2024</span>
-        </div>
-      </div>
-      <div className="ls-brand-headline">
-        <span className="ls-brand-headline-line">STEP</span>
-        <span className="ls-brand-headline-line ls-brand-headline-line--accent">INTO</span>
-        <span className="ls-brand-headline-line ls-brand-headline-line--outline">CULTURE</span>
-        <p className="ls-brand-tagline">Authentic sneakers &amp; streetwear — Philippines</p>
-      </div>
+const EditorialBrandPanel = () => (
+  <div className="ls-brand-panel">
+    <div className="ls-brand-photo-wrap" aria-hidden="true">
+      <img src={macroPhoto} alt="" className="ls-brand-photo" draggable="false" />
+      <div className="ls-brand-scrim" />
     </div>
-    <div className="ls-brand-bottom">
-      {["100% Authentic, always", "Nationwide shipping", "Secure &amp; trusted checkout"].map((f) => (
-        <div key={f} className="ls-brand-feature">
-          <span className="ls-brand-feature-dot" />
-          <span dangerouslySetInnerHTML={{ __html: f }} />
-        </div>
-      ))}
+
+    <div className="ls-brand-content">
+      <div className="ls-brand-top">
+        <img src={brandLogo} alt="GoodSoles PH" className="ls-brand-logo" draggable="false" />
+        <span className="ls-brand-wordmark">GOODSOLES.PH</span>
+      </div>
+
+      <div className="ls-brand-bottom">
+        <h2 className="ls-brand-headline ls-stagger ls-stagger--1">
+          <span>STEP INTO</span>
+          <span>THE CULTURE.</span>
+        </h2>
+
+        <span className="ls-brand-red-bar ls-stagger ls-stagger--2" aria-hidden="true" />
+
+        <p className="ls-brand-kicker ls-stagger ls-stagger--3">
+          AUTHENTIC SNEAKERS
+        </p>
+      </div>
     </div>
   </div>
 );
 
-const Field = ({ error, children }) => (
-  <div className="ls-field">
-    <div className="ls-field-inner">
-      {React.cloneElement(children, {
-        className: ["ls-input", error ? "ls-input--error" : "", children.props.className || ""].filter(Boolean).join(" "),
-      })}
+const UnderlineField = ({ id, label, error, rightSlot, className = "", children }) => (
+  <div className={`ls-field ${error ? "ls-field--error" : ""} ${className}`}>
+    <label htmlFor={id} className="ls-field-label">{label}</label>
+    <div className="ls-underline-wrap">
+      {children}
+      {rightSlot}
+      <span className="ls-underline-bar" aria-hidden="true" />
     </div>
-    {error && <p className="ls-error">{error}</p>}
+    {error && <p className="ls-error" role="alert">{error}</p>}
   </div>
-);
-
-const EyeIcon = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
-    <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
-  </svg>
-);
-const EyeOffIcon = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
-    <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.9 21.9 0 0 1 5.06-6.06" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M1 1l22 22" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M9.88 9.88A3 3 0 0 0 14.12 14.12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
 );
 
 const LoginSignup = () => {
   const [mode, setMode] = useState("login");
-  const [animating, setAnimating] = useState(false);
-  const [brandLeft, setBrandLeft] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formBannerError, setFormBannerError] = useState("");
+  const [keepSignedIn, setKeepSignedIn] = useState(true);
 
   const [formData, setFormData] = useState({
-    firstName: "", lastName: "", email: "", phone: "+63", password: "", confirmPassword: "", newPassword: "",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "+63",
+    password: "",
+    confirmPassword: "",
+    newPassword: "",
   });
 
   const [agreed, setAgreed] = useState(false);
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [privacyAgreed, setPrivacyAgreed] = useState(false);
   const bothAgreed = termsAgreed && privacyAgreed;
-
   const [legalModal, setLegalModal] = useState(null);
 
   const [otpSent, setOtpSent] = useState(false);
@@ -349,7 +363,6 @@ const LoginSignup = () => {
   const [resetOtpVerified, setResetOtpVerified] = useState(false);
   const [errors, setErrors] = useState({});
   const [pwStrength, setPwStrength] = useState("");
-
   const [resendKey, setResendKey] = useState(0);
 
   const [showLoginPwd, setShowLoginPwd] = useState(false);
@@ -368,442 +381,749 @@ const LoginSignup = () => {
   const change = (e) => {
     const { name, value } = e.target;
     setErrors((p) => ({ ...p, [name]: "" }));
+    setFormBannerError("");
     setFormData((p) => ({ ...p, [name]: value }));
     if (name === "password" && mode === "signup") setPwStrength(getPasswordStrength(value));
     if (name === "newPassword") setPwStrength(getPasswordStrength(value));
   };
 
   const setErr = (field, msg) => setErrors((p) => ({ ...p, [field]: msg }));
-  const clearErrors = () => setErrors({});
+  const clearErrors = () => {
+    setErrors({});
+    setFormBannerError("");
+  };
 
   const api = async (path, body) => {
     try {
       const res = await fetch(`${API_BASE_URL}${path}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
       });
       return await res.json();
-    } catch { return { success: false, errors: "Network error" }; }
+    } catch {
+      return { success: false, errors: "Network error. Please check your connection." };
+    }
   };
 
   const switchMode = (next) => {
-    const toSignup = next === "signup";
-    const fromSignup = mode === "signup";
-    if ((toSignup && !brandLeft) || (!toSignup && fromSignup && brandLeft)) {
-      setAnimating(true);
-      setTimeout(() => { setBrandLeft(toSignup); setMode(next); setAnimating(false); }, 500);
-    } else { setMode(next); }
-    setFormData({ firstName: "", lastName: "", email: "", phone: "+63", password: "", confirmPassword: "", newPassword: "" });
-    setOtpSent(false); setOtp(""); setResetOtpVerified(false); clearErrors();
+    setMode(next);
+    setFormData({
+      firstName: "",
+      lastName: "",
+      email: "",
+      phone: "+63",
+      password: "",
+      confirmPassword: "",
+      newPassword: "",
+    });
+    setOtpSent(false);
+    setOtp("");
+    setResetOtpVerified(false);
+    clearErrors();
     setPwStrength("");
-    setResendKey((k) => k + 1); // reset resend button
+    setResendKey((k) => k + 1);
   };
 
-  const login = async () => {
+  const getPwdChecks = (pwd) => passwordRules.map((r) => ({ ...r, passed: r.test(pwd) }));
+  const signupPwdChecks = getPwdChecks(formData.password || "");
+  const resetPwdChecks = getPwdChecks(formData.newPassword || "");
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
     clearErrors();
+
     const email = (formData.email || "").trim();
     const password = formData.password || "";
     let bad = false;
-    if (!email) { setErr("email", "Email is required."); bad = true; }
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email."); bad = true; }
+    if (!email) { setErr("email", "Email address is required."); bad = true; }
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email address."); bad = true; }
     if (!password) { setErr("password", "Password is required."); bad = true; }
     if (bad) return;
-    const data = await api("/login", { email, password });
-    if (data.success) { localStorage.setItem("auth-token", data.token); window.location.replace("/"); return; }
-    const msg = String(data.errors || "").trim(), lower = msg.toLowerCase();
-    if (lower.includes("invalid") || lower.includes("credentials")) { setErr("email", msg || "Invalid credentials."); setErr("password", msg || "Invalid credentials."); }
-    else if (lower.includes("password")) { setErr("password", msg || "Wrong password."); }
-    else { setErr("email", msg || "Login failed."); setErr("password", msg || "Login failed."); }
+
+    setSubmitting(true);
+    const data = await api("/login", { email, password, remember: keepSignedIn });
+    setSubmitting(false);
+
+    if (data.success) {
+      localStorage.setItem("auth-token", data.token);
+      if (keepSignedIn) localStorage.setItem("gs-keep-signed-in", "1");
+      else localStorage.removeItem("gs-keep-signed-in");
+      window.location.replace("/");
+      return;
+    }
+
+    const msg = String(data.errors || "").trim() || "Invalid email or password.";
+    setFormBannerError(msg);
+    const lower = msg.toLowerCase();
+    if (lower.includes("password")) {
+      setErr("password", msg);
+    } else if (lower.includes("email")) {
+      setErr("email", msg);
+    }
   };
 
-  const sendOtp = async () => {
+  const handleSignupSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (otpSent) {
+      await verifyOtp();
+      return;
+    }
     clearErrors();
-    const firstName = (formData.firstName || "").trim(), lastName = (formData.lastName || "").trim();
-    const email = (formData.email || "").trim(), phone = (formData.phone || "").trim();
-    const password = formData.password || "", confirmPassword = formData.confirmPassword || "";
+
+    const firstName = (formData.firstName || "").trim();
+    const lastName = (formData.lastName || "").trim();
+    const email = (formData.email || "").trim();
+    const phone = (formData.phone || "").trim();
+    const password = formData.password || "";
+    const confirmPassword = formData.confirmPassword || "";
 
     if (!agreed) { setErr("agreed", "You must read and agree to both documents to continue."); return; }
     let bad = false;
-    if (!firstName) { setErr("firstName", "First name required."); bad = true; }
+    if (!firstName) { setErr("firstName", "First name is required."); bad = true; }
     else if (!/^[A-Za-z]+$/.test(firstName)) { setErr("firstName", "Only letters are allowed."); bad = true; }
     else if (firstName.length < 2) { setErr("firstName", "At least 2 characters."); bad = true; }
-    if (!lastName) { setErr("lastName", "Last name required."); bad = true; }
+    if (!lastName) { setErr("lastName", "Last name is required."); bad = true; }
     else if (!/^[A-Za-z]+$/.test(lastName)) { setErr("lastName", "Only letters are allowed."); bad = true; }
     else if (lastName.length < 2) { setErr("lastName", "At least 2 characters."); bad = true; }
-    if (!email) { setErr("email", "Email is required."); bad = true; }
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email."); bad = true; }
+    if (!email) { setErr("email", "Email address is required."); bad = true; }
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email address."); bad = true; }
     if (!phone) { setErr("phone", "Phone number is required."); bad = true; }
-    else if (!/^\+63\d{10}$/.test(phone)) { setErr("phone", "Phone number must start with +63 and be followed by exactly 10 digits."); bad = true; }
+    else if (!/^\+63\d{10}$/.test(phone)) { setErr("phone", "Format: +63 followed by 10 digits."); bad = true; }
     if (!password) { setErr("password", "Password is required."); bad = true; }
-    else { const checks = getPwdChecks(password); if (checks.some((c) => !c.passed)) { setErr("password", "Password does not meet all requirements."); bad = true; } }
+    else if (getPwdChecks(password).some((c) => !c.passed)) { setErr("password", "Password does not meet all requirements."); bad = true; }
     if (!confirmPassword) { setErr("confirmPassword", "Confirm your password."); bad = true; }
     else if (password !== confirmPassword) { setErr("confirmPassword", "Passwords don't match."); bad = true; }
     if (bad) return;
+
+    setSubmitting(true);
     const data = await api("/signup", { firstName, lastName, email, phone, password });
+    setSubmitting(false);
+
     if (data.success) {
       setOtpSent(true);
       setResendKey((k) => k + 1);
       toast.success("OTP sent to your email!");
+    } else if (data.field) {
+      setErr(data.field, data.errors);
     } else {
-      if (data.field) setErr(data.field, data.errors); else toast.error(data.errors || "Failed to send OTP");
+      setFormBannerError(data.errors || "Failed to send OTP.");
     }
   };
 
   const verifyOtp = async () => {
+    if (submitting) return;
     clearErrors();
     if (!/^\d{6}$/.test(otp)) { setErr("otp", "Enter all 6 digits."); return; }
+    setSubmitting(true);
     const data = await api("/verify-otp", { email: formData.email.trim(), otp });
-    if (data.success) { localStorage.setItem("auth-token", data.token); window.location.replace("/"); }
-    else setErr("otp", data.errors || "OTP verification failed");
+    setSubmitting(false);
+    if (data.success) {
+      localStorage.setItem("auth-token", data.token);
+      window.location.replace("/");
+    } else {
+      setErr("otp", data.errors || "OTP verification failed.");
+    }
   };
 
-  const forgotPassword = async () => {
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
     clearErrors();
     const email = (formData.email || "").trim();
-    if (!email) { setErr("email", "Email is required."); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email."); return; }
+    if (!email) { setErr("email", "Email address is required."); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr("email", "Enter a valid email address."); return; }
+
+    setSubmitting(true);
     const data = await api("/forgot-password", { email });
+    setSubmitting(false);
+
     if (data.success) {
       setOtpSent(true);
       setResendKey((k) => k + 1);
       toast.success("Reset OTP sent!");
       setMode("reset");
     } else {
-      toast.error(data.errors || "Failed to send reset OTP");
+      setFormBannerError(data.errors || "Failed to send reset OTP.");
     }
   };
 
-  const verifyResetOtp = async () => {
+  const handleResetSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
     clearErrors();
-    if (!/^\d{6}$/.test(otp)) { setErr("otp", "Enter all 6 digits."); return; }
-    const data = await api("/verify-reset-otp", { email: formData.email.trim(), otp });
-    if (data.success) setResetOtpVerified(true);
-    else setErr("otp", data.errors || "OTP verification failed");
-  };
 
-  const resetPassword = async () => {
-    clearErrors();
-    if (!/^\d{6}$/.test(otp)) { setErr("otp", "Enter all 6 digits."); return; }
-    const newPassword = formData.newPassword || "", confirmPassword = formData.confirmPassword || "";
-    if (!newPassword) { setErr("newPassword", "New password required."); return; }
-    const checks = getPwdChecks(newPassword);
-    if (checks.some((c) => !c.passed)) { setErr("newPassword", "Password does not meet all requirements."); return; }
+    if (!resetOtpVerified) {
+      if (!/^\d{6}$/.test(otp)) { setErr("otp", "Enter all 6 digits."); return; }
+      setSubmitting(true);
+      const data = await api("/verify-reset-otp", { email: formData.email.trim(), otp });
+      setSubmitting(false);
+      if (data.success) setResetOtpVerified(true);
+      else setErr("otp", data.errors || "OTP verification failed.");
+      return;
+    }
+
+    const newPassword = formData.newPassword || "";
+    const confirmPassword = formData.confirmPassword || "";
+    if (!newPassword) { setErr("newPassword", "New password is required."); return; }
+    if (getPwdChecks(newPassword).some((c) => !c.passed)) { setErr("newPassword", "Password does not meet all requirements."); return; }
     if (!confirmPassword) { setErr("confirmPassword", "Confirm your password."); return; }
     if (newPassword !== confirmPassword) { setErr("confirmPassword", "Passwords don't match."); return; }
+
+    setSubmitting(true);
     const data = await api("/reset-password", { email: formData.email.trim(), otp, newPassword });
+    setSubmitting(false);
+
     if (data.success) {
-      toast.success("Password reset! Please log in.");
+      toast.success("Password reset! Please sign in.");
       switchMode("login");
-      setFormData({ firstName: "", lastName: "", email: "", phone: "+63", password: "", confirmPassword: "", newPassword: "" });
     } else {
-      toast.error(data.errors || "Reset failed");
+      setFormBannerError(data.errors || "Reset failed.");
     }
   };
-
-  const handleLoginKey = (e) => { if (e.key === "Enter") login(); };
-  const handleSignupKey = (e) => { if (e.key === "Enter") { if (!otpSent) sendOtp(); else verifyOtp(); } };
-  const handleForgotKey = (e) => { if (e.key === "Enter") forgotPassword(); };
-  const handleResetKey = (e) => { if (e.key === "Enter") { if (!resetOtpVerified) verifyResetOtp(); else resetPassword(); } };
-
-  const getPwdChecks = (pwd) => passwordRules.map((r) => ({ ...r, passed: r.test(pwd) }));
-  const signupPwdChecks = getPwdChecks(formData.password || "");
-  const resetPwdChecks = getPwdChecks(formData.newPassword || "");
-
-  const blockClipboard = (e) => e.preventDefault();
-  const blockClipboardKey = (e) => {
-    const key = (e.key || "").toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-    if (ctrl && (key === "c" || key === "v" || key === "x" || key === "a")) { e.preventDefault(); e.stopPropagation(); }
-    if ((e.shiftKey && key === "insert") || (ctrl && key === "insert")) { e.preventDefault(); e.stopPropagation(); }
-  };
-  const blockSelect = (e) => e.preventDefault();
-
-  const pwdKeyLogin = (e) => { blockClipboardKey(e); handleLoginKey(e); };
-  const pwdKeySignup = (e) => { blockClipboardKey(e); handleSignupKey(e); };
-  const pwdKeyReset = (e) => { blockClipboardKey(e); handleResetKey(e); };
-
-  const LoginForm = (
-    <div className="ls-form-section">
-      <div>
-        <p className="ls-form-eyebrow">Member Access</p>
-        <h2 className="ls-form-heading">Sign In</h2>
-        <p className="ls-form-subheading">Welcome back to GoodSoles PH</p>
-      </div>
-      <div className="ls-fields">
-        <Field error={errors.email}>
-          <input name="email" type="email" placeholder="Email address" value={formData.email} onChange={change} onKeyDown={handleLoginKey} />
-        </Field>
-
-        <div className="ls-field">
-          <div className="ls-field-inner">
-            <input name="password" type={showLoginPwd ? "text" : "password"} placeholder="Password"
-              value={formData.password} onChange={change} onKeyDown={pwdKeyLogin}
-              className="ls-input ls-input--with-icon"
-              onCopy={blockClipboard} onPaste={blockClipboard} onCut={blockClipboard}
-              onContextMenu={blockClipboard} aria-label="Password"
-            />
-            <button type="button" className="ls-pwd-toggle" onClick={() => setShowLoginPwd((s) => !s)} aria-label={showLoginPwd ? "Hide" : "Show"}>
-              {showLoginPwd ? <EyeOffIcon /> : <EyeIcon />}
-            </button>
-          </div>
-          {errors.password && <p className="ls-error">{errors.password}</p>}
-        </div>
-
-        <div className="ls-forgot-row">
-          <button className="ls-link-btn" onClick={() => switchMode("forgot")}>Forgot password?</button>
-        </div>
-      </div>
-
-      <button className="ls-btn" onClick={login}><span>Sign In</span></button>
-      <p className="ls-switch-prompt">Don't have an account?{" "}<button className="ls-link-btn" onClick={() => switchMode("signup")}>Create one</button></p>
-    </div>
-  );
-
-  const SignupForm = (
-    <div className="ls-form-section--tight">
-      <div>
-        <p className="ls-form-eyebrow">New Member</p>
-        <h2 className="ls-form-heading">Create Account</h2>
-        <p className="ls-form-subheading">Join the GoodSoles community</p>
-      </div>
-
-      <div className="ls-fields">
-        <div className="ls-fields-grid">
-          <Field error={errors.firstName}>
-            <input name="firstName" type="text" placeholder="First name" value={formData.firstName} onKeyDown={handleSignupKey}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const v = raw.replace(/[^A-Za-z]/g, "").slice(0, MAX_NAME);
-                const stripped = raw.length > v.length;
-                setErrors((p) => ({ ...p, firstName: stripped ? "Only letters are allowed." : "" }));
-                setFormData((p) => ({ ...p, firstName: v }));
-              }}
-            />
-          </Field>
-          <Field error={errors.lastName}>
-            <input name="lastName" type="text" placeholder="Last name" value={formData.lastName} onKeyDown={handleSignupKey}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const v = raw.replace(/[^A-Za-z]/g, "").slice(0, MAX_NAME);
-                const stripped = raw.length > v.length;
-                setErrors((p) => ({ ...p, lastName: stripped ? "Only letters are allowed." : "" }));
-                setFormData((p) => ({ ...p, lastName: v }));
-              }}
-            />
-          </Field>
-        </div>
-
-        <Field error={errors.email}>
-          <input name="email" type="email" placeholder="Email address" value={formData.email} onChange={change} onKeyDown={handleSignupKey} disabled={otpSent} />
-        </Field>
-
-        <Field error={errors.phone}>
-          <input name="phone" type="text" inputMode="numeric" placeholder="+639XXXXXXXXX"
-            value={formData.phone} maxLength={13} disabled={otpSent} onKeyDown={handleSignupKey}
-            onChange={(e) => {
-              let digits = e.target.value.replace(/\D/g, "");
-              if (!digits.startsWith("63")) digits = "63" + digits.replace(/^6?3?/, "");
-              digits = digits.slice(0, 12);
-              const v = "+" + digits;
-              setErrors((p) => ({ ...p, phone: "" }));
-              setFormData((p) => ({ ...p, phone: v }));
-            }}
-          />
-        </Field>
-
-        <div className="ls-field">
-          <div className="ls-field-inner">
-            <input name="password" placeholder="Password" type={showSignupPwd ? "text" : "password"}
-              value={formData.password} onChange={change} onKeyDown={pwdKeySignup}
-              className="ls-input ls-input--with-icon" aria-label="Password"
-              onCopy={blockClipboard} onPaste={blockClipboard} onCut={blockClipboard}
-              onContextMenu={blockClipboard}
-            />
-            <button type="button" className="ls-pwd-toggle" onClick={() => setShowSignupPwd((s) => !s)} aria-label={showSignupPwd ? "Hide" : "Show"}>
-              {showSignupPwd ? <EyeOffIcon /> : <EyeIcon />}
-            </button>
-          </div>
-          {errors.password && <p className="ls-error">{errors.password}</p>}
-          {formData.password.length > 0 && (
-            <ul className="ls-pwd-checklist">
-              {signupPwdChecks.map((c) => (
-                <li key={c.key} className={c.passed ? "check-pass" : "check-fail"}>
-                  <span className="check-icon">{c.passed ? "✓" : "✗"}</span>{c.label}
-                </li>
-              ))}
-            </ul>
-          )}
-          {pwStrength && <div className={`ls-pw-strength ls-pw-${pwStrength.toLowerCase()}`}>{pwStrength}</div>}
-        </div>
-
-        <div className="ls-field">
-          <div className="ls-field-inner">
-            <input name="confirmPassword" placeholder="Confirm password" type={showSignupConfirm ? "text" : "password"}
-              value={formData.confirmPassword} onChange={change} onKeyDown={pwdKeySignup}
-              className="ls-input ls-input--with-icon" aria-label="Confirm password"
-              onCopy={blockClipboard} onPaste={blockClipboard} onCut={blockClipboard}
-              onContextMenu={blockClipboard}
-            />
-            <button type="button" className="ls-pwd-toggle" onClick={() => setShowSignupConfirm((s) => !s)} aria-label={showSignupConfirm ? "Hide" : "Show"}>
-              {showSignupConfirm ? <EyeOffIcon /> : <EyeIcon />}
-            </button>
-          </div>
-          {errors.confirmPassword && <p className="ls-error">{errors.confirmPassword}</p>}
-        </div>
-      </div>
-
-      <div>
-        <div
-          className="ls-terms-row ls-terms-row--interactive" 
-          onClick={() => !bothAgreed && setLegalModal("terms")}
-        >
-          <span
-            className={`ls-terms-pseudo-checkbox${bothAgreed ? " ls-terms-pseudo-checkbox--checked" : ""}`}
-            title={bothAgreed ? "You have agreed to both documents" : "Open each document below to read and agree"}
-          >
-            {bothAgreed ? "✓" : ""}
-          </span>
-          <span className="ls-terms-text">
-            I agree to the{" "}
-            <button
-              type="button"
-              className={`ls-terms-link-btn${termsAgreed ? " ls-terms-link-btn--done" : ""}`}
-              onClick={(e) => { e.stopPropagation(); setLegalModal("terms"); }}
-            >
-              Terms of Use{termsAgreed ? " ✓" : " ↗"}
-            </button>
-            {" "}&amp;{" "}
-            <button
-              type="button"
-              className={`ls-terms-link-btn${privacyAgreed ? " ls-terms-link-btn--done" : ""}`}
-              onClick={(e) => { e.stopPropagation(); setLegalModal("privacy"); }}
-            >
-              Privacy Policy{privacyAgreed ? " ✓" : " ↗"}
-            </button>
-          </span>
-        </div>
-        {errors.agreed && <p className="ls-error ls-terms-error">{errors.agreed}</p>}
-      </div>
-
-      {!otpSent ? (
-        <button className="ls-btn" onClick={sendOtp}><span>Continue</span></button>
-      ) : (
-        <div className="ls-otp-section">
-          <p className="ls-otp-hint">Enter the 6-digit code sent to <strong>{formData.email}</strong></p>
-          <MultiOtpInput value={otp} onChange={setOtp} error={errors.otp} />
-          <button className="ls-btn" onClick={verifyOtp}><span>Verify &amp; Create Account</span></button>
-          <ResendOtpButton
-            key={resendKey}
-            email={formData.email.trim()}
-            type="signup"
-            initialCooldownSeconds={60}
-            onResendSuccess={() => { setOtp(""); setErrors((p) => ({ ...p, otp: "" })); }}
-          />
-        </div>
-      )}
-
-      <p className="ls-switch-prompt">Already have an account?{" "}<button className="ls-link-btn" onClick={() => switchMode("login")}>Sign in</button></p>
-    </div>
-  );
-
-  const ForgotForm = (
-    <div className="ls-form-section">
-      <div>
-        <button className="ls-link-btn ls-link-btn--back" onClick={() => switchMode("login")}>← Back to login</button>
-        <p className="ls-form-eyebrow">Account Recovery</p>
-        <h2 className="ls-form-heading">Forgot Password?</h2>
-        <p className="ls-form-subheading">We'll send a reset code to your email</p>
-      </div>
-      <Field error={errors.email}>
-        <input name="email" type="email" placeholder="Email address" value={formData.email} onChange={change} onKeyDown={handleForgotKey} />
-      </Field>
-      <button className="ls-btn" onClick={forgotPassword}><span>Send OTP</span></button>
-    </div>
-  );
-
-  const ResetForm = (
-    <div className="ls-form-section--tight">
-      <div>
-        <button className="ls-link-btn ls-link-btn--back" onClick={() => switchMode("login")}>← Back to login</button>
-        <p className="ls-form-eyebrow">Account Recovery</p>
-        <h2 className="ls-form-heading">Reset Password</h2>
-        <p className="ls-form-subheading">
-          {resetOtpVerified
-            ? "Enter your new password"
-            : <>Enter the 6-digit code sent to <strong>{formData.email}</strong></>}
-        </p>
-      </div>
-
-      {!resetOtpVerified ? (
-        <>
-          <MultiOtpInput value={otp} onChange={setOtp} error={errors.otp} />
-          <button className="ls-btn" onClick={verifyResetOtp}><span>Verify OTP</span></button>
-
-          <ResendOtpButton
-            key={resendKey}
-            email={formData.email.trim()}
-            type="forgot"
-            initialCooldownSeconds={60}
-            onResendSuccess={() => { setOtp(""); setErrors((p) => ({ ...p, otp: "" })); }}
-          />
-        </>
-      ) : (
-        <>
-          <div className="ls-field">
-            <div className="ls-field-inner">
-              <input name="newPassword" placeholder="New password" type={showResetNewPwd ? "text" : "password"}
-                value={formData.newPassword} onChange={change} onKeyDown={pwdKeyReset}
-                className="ls-input ls-input--with-icon"
-                onCopy={blockClipboard} onPaste={blockClipboard} onCut={blockClipboard}
-                onContextMenu={blockClipboard}
-              />
-              <button type="button" className="ls-pwd-toggle" onClick={() => setShowResetNewPwd((s) => !s)} aria-label={showResetNewPwd ? "Hide" : "Show"}>
-                {showResetNewPwd ? <EyeOffIcon /> : <EyeIcon />}
-              </button>
-            </div>
-            {errors.newPassword && <p className="ls-error">{errors.newPassword}</p>}
-            {formData.newPassword && (
-              <ul className="ls-pwd-checklist">
-                {resetPwdChecks.map((c) => (
-                  <li key={c.key} className={c.passed ? "check-pass" : "check-fail"}>
-                    <span className="check-icon">{c.passed ? "✓" : "✗"}</span>{c.label}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="ls-field">
-            <div className="ls-field-inner">
-              <input name="confirmPassword" placeholder="Confirm new password" type={showResetConfirmPwd ? "text" : "password"}
-                value={formData.confirmPassword} onChange={change} onKeyDown={pwdKeyReset}
-                className="ls-input ls-input--with-icon"
-                onCopy={blockClipboard} onPaste={blockClipboard} onCut={blockClipboard}
-                onContextMenu={blockClipboard}
-              />
-              <button type="button" className="ls-pwd-toggle" onClick={() => setShowResetConfirmPwd((s) => !s)} aria-label={showResetConfirmPwd ? "Hide" : "Show"}>
-                {showResetConfirmPwd ? <EyeOffIcon /> : <EyeIcon />}
-              </button>
-            </div>
-            {errors.confirmPassword && <p className="ls-error">{errors.confirmPassword}</p>}
-          </div>
-
-          <button className="ls-btn" onClick={resetPassword}><span>Reset Password</span></button>
-        </>
-      )}
-    </div>
-  );
-
-  const currentForm = { login: LoginForm, signup: SignupForm, forgot: ForgotForm, reset: ResetForm }[mode];
 
   return (
     <>
-      <div className="ls-page">
-        <div className="ls-deco ls-deco-1" data-text="SOLES" aria-hidden="true" />
-        <div className="ls-deco ls-deco-2" data-text="GS" aria-hidden="true" />
-        <div className={`ls-card${animating ? " animating" : ""}`} style={{ flexDirection: brandLeft ? "row-reverse" : "row" }}>
-          <div className="ls-brand"><BrandPanel /></div>
-          <div className="ls-form"><div>{currentForm}</div></div>
+      <main className="ls-page">
+        <div className="ls-container">
+          {/* Mobile-only compact header (<900px) */}
+          <div className="ls-mobile-header">
+            <div className="ls-brand-top">
+              <img src={brandLogo} alt="GoodSoles PH" className="ls-brand-logo" draggable="false" />
+              <span className="ls-brand-wordmark">GOODSOLES.PH</span>
+            </div>
+            <p className="ls-mobile-tagline">STEP INTO THE CULTURE.</p>
+          </div>
+
+          <section className="ls-card" aria-label="GoodSoles PH member authentication">
+            <EditorialBrandPanel />
+
+            <div className="ls-form-panel">
+              {mode === "login" && (
+                <form className="ls-form" onSubmit={handleLoginSubmit} noValidate>
+                  <div className="ls-form-head">
+                    <p className="ls-eyebrow ls-stagger ls-stagger--1">MEMBER ACCESS</p>
+                    <h1 className="ls-heading ls-stagger ls-stagger--2">SIGN IN</h1>
+                    <p className="ls-subheading ls-stagger ls-stagger--3">
+                      Welcome back to GoodSoles PH.
+                    </p>
+                  </div>
+
+                  {formBannerError && (
+                    <div className="ls-banner-error" role="alert">
+                      {formBannerError}
+                    </div>
+                  )}
+
+                  <div className="ls-fields">
+                    <UnderlineField
+                      id="login-email"
+                      label="EMAIL ADDRESS"
+                      error={errors.email}
+                      className="ls-stagger ls-stagger--4"
+                    >
+                      <input
+                        id="login-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        className="ls-input"
+                        value={formData.email}
+                        onChange={change}
+                        disabled={submitting}
+                        aria-invalid={Boolean(errors.email)}
+                      />
+                    </UnderlineField>
+
+                    <UnderlineField
+                      id="login-password"
+                      label="PASSWORD"
+                      error={errors.password}
+                      className="ls-stagger ls-stagger--5"
+                      rightSlot={
+                        <button
+                          type="button"
+                          className="ls-pwd-toggle"
+                          onClick={() => setShowLoginPwd((s) => !s)}
+                          aria-label={showLoginPwd ? "Hide password" : "Show password"}
+                        >
+                          {showLoginPwd ? <EyeOffIcon /> : <EyeIcon />}
+                        </button>
+                      }
+                    >
+                      <input
+                        id="login-password"
+                        name="password"
+                        type={showLoginPwd ? "text" : "password"}
+                        autoComplete="current-password"
+                        placeholder="Enter your password"
+                        className="ls-input ls-input--with-icon"
+                        value={formData.password}
+                        onChange={change}
+                        disabled={submitting}
+                        aria-invalid={Boolean(errors.password)}
+                      />
+                    </UnderlineField>
+
+                    <div className="ls-options-row ls-stagger ls-stagger--6">
+                      <label className="ls-checkbox-label">
+                        <input
+                          type="checkbox"
+                          className="ls-checkbox"
+                          checked={keepSignedIn}
+                          onChange={(e) => setKeepSignedIn(e.target.checked)}
+                        />
+                        <span className="ls-checkbox-box" aria-hidden="true" />
+                        <span>Keep me signed in</span>
+                      </label>
+
+                      <button
+                        type="button"
+                        className="ls-link-btn"
+                        onClick={() => switchMode("forgot")}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="ls-primary-btn ls-stagger ls-stagger--7"
+                    disabled={submitting}
+                  >
+                    <span>{submitting ? "SIGNING IN…" : "SIGN IN"}</span>
+                  </button>
+
+                  <p className="ls-switch-prompt ls-stagger ls-stagger--8">
+                    New here?{" "}
+                    <button
+                      type="button"
+                      className="ls-link-btn ls-link-btn--strong"
+                      onClick={() => switchMode("signup")}
+                    >
+                      Create an account
+                    </button>
+                  </p>
+                </form>
+              )}
+
+              {mode === "signup" && (
+                <form className="ls-form ls-form--compact" onSubmit={handleSignupSubmit} noValidate>
+                  <div className="ls-form-head">
+                    <p className="ls-eyebrow">NEW MEMBER</p>
+                    <h1 className="ls-heading">CREATE ACCOUNT</h1>
+                    <p className="ls-subheading">Join the GoodSoles PH collective.</p>
+                  </div>
+
+                  {formBannerError && (
+                    <div className="ls-banner-error" role="alert">
+                      {formBannerError}
+                    </div>
+                  )}
+
+                  <div className="ls-fields ls-fields--compact">
+                    <div className="ls-fields-grid">
+                      <UnderlineField id="signup-first" label="FIRST NAME" error={errors.firstName}>
+                        <input
+                          id="signup-first"
+                          name="firstName"
+                          type="text"
+                          autoComplete="given-name"
+                          placeholder="Juan"
+                          className="ls-input"
+                          value={formData.firstName}
+                          disabled={otpSent || submitting}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const v = raw.replace(/[^A-Za-z]/g, "").slice(0, MAX_NAME);
+                            setErrors((p) => ({
+                              ...p,
+                              firstName: raw.length > v.length ? "Only letters are allowed." : "",
+                            }));
+                            setFormData((p) => ({ ...p, firstName: v }));
+                          }}
+                        />
+                      </UnderlineField>
+
+                      <UnderlineField id="signup-last" label="LAST NAME" error={errors.lastName}>
+                        <input
+                          id="signup-last"
+                          name="lastName"
+                          type="text"
+                          autoComplete="family-name"
+                          placeholder="Dela Cruz"
+                          className="ls-input"
+                          value={formData.lastName}
+                          disabled={otpSent || submitting}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const v = raw.replace(/[^A-Za-z]/g, "").slice(0, MAX_NAME);
+                            setErrors((p) => ({
+                              ...p,
+                              lastName: raw.length > v.length ? "Only letters are allowed." : "",
+                            }));
+                            setFormData((p) => ({ ...p, lastName: v }));
+                          }}
+                        />
+                      </UnderlineField>
+                    </div>
+
+                    <div className="ls-fields-grid">
+                      <UnderlineField id="signup-email" label="EMAIL ADDRESS" error={errors.email}>
+                        <input
+                          id="signup-email"
+                          name="email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder="you@example.com"
+                          className="ls-input"
+                          value={formData.email}
+                          onChange={change}
+                          disabled={otpSent || submitting}
+                        />
+                      </UnderlineField>
+
+                      <UnderlineField id="signup-phone" label="MOBILE NUMBER" error={errors.phone}>
+                        <input
+                          id="signup-phone"
+                          name="phone"
+                          type="tel"
+                          inputMode="numeric"
+                          autoComplete="tel"
+                          placeholder="+639XXXXXXXXX"
+                          className="ls-input"
+                          value={formData.phone}
+                          maxLength={13}
+                          disabled={otpSent || submitting}
+                          onChange={(e) => {
+                            let digits = e.target.value.replace(/\D/g, "");
+                            if (!digits.startsWith("63")) digits = "63" + digits.replace(/^6?3?/, "");
+                            digits = digits.slice(0, 12);
+                            setErrors((p) => ({ ...p, phone: "" }));
+                            setFormData((p) => ({ ...p, phone: "+" + digits }));
+                          }}
+                        />
+                      </UnderlineField>
+                    </div>
+
+                    <div className="ls-fields-grid">
+                      <UnderlineField
+                        id="signup-password"
+                        label="PASSWORD"
+                        error={errors.password}
+                        rightSlot={
+                          <button
+                            type="button"
+                            className="ls-pwd-toggle"
+                            onClick={() => setShowSignupPwd((s) => !s)}
+                            aria-label={showSignupPwd ? "Hide password" : "Show password"}
+                          >
+                            {showSignupPwd ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                          </button>
+                        }
+                      >
+                        <input
+                          id="signup-password"
+                          name="password"
+                          type={showSignupPwd ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Create password"
+                          className="ls-input ls-input--with-icon"
+                          value={formData.password}
+                          onChange={change}
+                          disabled={otpSent || submitting}
+                        />
+                      </UnderlineField>
+
+                      <UnderlineField
+                        id="signup-confirm"
+                        label="CONFIRM PASSWORD"
+                        error={errors.confirmPassword}
+                        rightSlot={
+                          <button
+                            type="button"
+                            className="ls-pwd-toggle"
+                            onClick={() => setShowSignupConfirm((s) => !s)}
+                            aria-label={showSignupConfirm ? "Hide confirm password" : "Show confirm password"}
+                          >
+                            {showSignupConfirm ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                          </button>
+                        }
+                      >
+                        <input
+                          id="signup-confirm"
+                          name="confirmPassword"
+                          type={showSignupConfirm ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Repeat password"
+                          className="ls-input ls-input--with-icon"
+                          value={formData.confirmPassword}
+                          onChange={change}
+                          disabled={otpSent || submitting}
+                        />
+                      </UnderlineField>
+                    </div>
+
+                    {formData.password.length > 0 && !otpSent && (
+                      <div className="ls-pwd-meta">
+                        <ul className="ls-pwd-checklist">
+                          {signupPwdChecks.map((c) => (
+                            <li key={c.key} className={c.passed ? "check-pass" : "check-fail"}>
+                              <span>{c.passed ? "✓" : "·"}</span> {c.label}
+                            </li>
+                          ))}
+                        </ul>
+                        {pwStrength && (
+                          <span className={`ls-pw-strength ls-pw-${pwStrength.toLowerCase()}`}>
+                            {pwStrength}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="ls-terms-block">
+                      <div
+                        className="ls-terms-row"
+                        onClick={() => !bothAgreed && setLegalModal("terms")}
+                      >
+                        <span
+                          className={`ls-checkbox-box ${bothAgreed ? "is-checked" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <span className="ls-terms-text">
+                          I agree to the{" "}
+                          <button
+                            type="button"
+                            className={`ls-link-btn ${termsAgreed ? "ls-link-btn--done" : ""}`}
+                            onClick={(e) => { e.stopPropagation(); setLegalModal("terms"); }}
+                          >
+                            Terms of Use{termsAgreed ? " ✓" : " ↗"}
+                          </button>
+                          {" & "}
+                          <button
+                            type="button"
+                            className={`ls-link-btn ${privacyAgreed ? "ls-link-btn--done" : ""}`}
+                            onClick={(e) => { e.stopPropagation(); setLegalModal("privacy"); }}
+                          >
+                            Privacy Policy{privacyAgreed ? " ✓" : " ↗"}
+                          </button>
+                        </span>
+                      </div>
+                      {errors.agreed && <p className="ls-error" role="alert">{errors.agreed}</p>}
+                    </div>
+                  </div>
+
+                  {!otpSent ? (
+                    <button type="submit" className="ls-primary-btn" disabled={submitting}>
+                      <span>{submitting ? "SENDING CODE…" : "CONTINUE"}</span>
+                    </button>
+                  ) : (
+                    <div className="ls-otp-section">
+                      <p className="ls-otp-hint">
+                        Enter the 6-digit code sent to <strong>{formData.email}</strong>
+                      </p>
+                      <MultiOtpInput value={otp} onChange={setOtp} error={errors.otp} />
+                      <button type="submit" className="ls-primary-btn" disabled={submitting}>
+                        <span>{submitting ? "VERIFYING…" : "VERIFY & CREATE ACCOUNT"}</span>
+                      </button>
+                      <ResendOtpButton
+                        key={resendKey}
+                        email={formData.email.trim()}
+                        type="signup"
+                        initialCooldownSeconds={60}
+                        onResendSuccess={() => {
+                          setOtp("");
+                          setErrors((p) => ({ ...p, otp: "" }));
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <p className="ls-switch-prompt">
+                    Already have an account?{" "}
+                    <button
+                      type="button"
+                      className="ls-link-btn ls-link-btn--strong"
+                      onClick={() => switchMode("login")}
+                    >
+                      Sign in
+                    </button>
+                  </p>
+                </form>
+              )}
+
+              {mode === "forgot" && (
+                <form className="ls-form" onSubmit={handleForgotSubmit} noValidate>
+                  <div className="ls-form-head">
+                    <button
+                      type="button"
+                      className="ls-link-btn ls-back-btn"
+                      onClick={() => switchMode("login")}
+                    >
+                      ← Back to sign in
+                    </button>
+                    <p className="ls-eyebrow">ACCOUNT RECOVERY</p>
+                    <h1 className="ls-heading">FORGOT PASSWORD</h1>
+                    <p className="ls-subheading">
+                      We&apos;ll send a 6-digit verification code to your email.
+                    </p>
+                  </div>
+
+                  {formBannerError && (
+                    <div className="ls-banner-error" role="alert">
+                      {formBannerError}
+                    </div>
+                  )}
+
+                  <div className="ls-fields">
+                    <UnderlineField id="forgot-email" label="EMAIL ADDRESS" error={errors.email}>
+                      <input
+                        id="forgot-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        className="ls-input"
+                        value={formData.email}
+                        onChange={change}
+                        disabled={submitting}
+                      />
+                    </UnderlineField>
+                  </div>
+
+                  <button type="submit" className="ls-primary-btn" disabled={submitting}>
+                    <span>{submitting ? "SENDING CODE…" : "SEND RESET CODE"}</span>
+                  </button>
+                </form>
+              )}
+
+              {mode === "reset" && (
+                <form className="ls-form" onSubmit={handleResetSubmit} noValidate>
+                  <div className="ls-form-head">
+                    <button
+                      type="button"
+                      className="ls-link-btn ls-back-btn"
+                      onClick={() => switchMode("login")}
+                    >
+                      ← Back to sign in
+                    </button>
+                    <p className="ls-eyebrow">ACCOUNT RECOVERY</p>
+                    <h1 className="ls-heading">RESET PASSWORD</h1>
+                    <p className="ls-subheading">
+                      {resetOtpVerified ? (
+                        "Choose a strong new password for your account."
+                      ) : (
+                        <>Enter the 6-digit code sent to <strong>{formData.email}</strong></>
+                      )}
+                    </p>
+                  </div>
+
+                  {formBannerError && (
+                    <div className="ls-banner-error" role="alert">
+                      {formBannerError}
+                    </div>
+                  )}
+
+                  {!resetOtpVerified ? (
+                    <div className="ls-otp-section">
+                      <MultiOtpInput value={otp} onChange={setOtp} error={errors.otp} />
+                      <button type="submit" className="ls-primary-btn" disabled={submitting}>
+                        <span>{submitting ? "VERIFYING…" : "VERIFY CODE"}</span>
+                      </button>
+                      <ResendOtpButton
+                        key={resendKey}
+                        email={formData.email.trim()}
+                        type="forgot"
+                        initialCooldownSeconds={60}
+                        onResendSuccess={() => {
+                          setOtp("");
+                          setErrors((p) => ({ ...p, otp: "" }));
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="ls-fields">
+                      <UnderlineField
+                        id="reset-new-password"
+                        label="NEW PASSWORD"
+                        error={errors.newPassword}
+                        rightSlot={
+                          <button
+                            type="button"
+                            className="ls-pwd-toggle"
+                            onClick={() => setShowResetNewPwd((s) => !s)}
+                            aria-label={showResetNewPwd ? "Hide password" : "Show password"}
+                          >
+                            {showResetNewPwd ? <EyeOffIcon /> : <EyeIcon />}
+                          </button>
+                        }
+                      >
+                        <input
+                          id="reset-new-password"
+                          name="newPassword"
+                          type={showResetNewPwd ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Enter new password"
+                          className="ls-input ls-input--with-icon"
+                          value={formData.newPassword}
+                          onChange={change}
+                          disabled={submitting}
+                        />
+                      </UnderlineField>
+
+                      {formData.newPassword && (
+                        <ul className="ls-pwd-checklist">
+                          {resetPwdChecks.map((c) => (
+                            <li key={c.key} className={c.passed ? "check-pass" : "check-fail"}>
+                              <span>{c.passed ? "✓" : "·"}</span> {c.label}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+
+                      <UnderlineField
+                        id="reset-confirm-password"
+                        label="CONFIRM NEW PASSWORD"
+                        error={errors.confirmPassword}
+                        rightSlot={
+                          <button
+                            type="button"
+                            className="ls-pwd-toggle"
+                            onClick={() => setShowResetConfirmPwd((s) => !s)}
+                            aria-label={showResetConfirmPwd ? "Hide confirm password" : "Show confirm password"}
+                          >
+                            {showResetConfirmPwd ? <EyeOffIcon /> : <EyeIcon />}
+                          </button>
+                        }
+                      >
+                        <input
+                          id="reset-confirm-password"
+                          name="confirmPassword"
+                          type={showResetConfirmPwd ? "text" : "password"}
+                          autoComplete="new-password"
+                          placeholder="Repeat new password"
+                          className="ls-input ls-input--with-icon"
+                          value={formData.confirmPassword}
+                          onChange={change}
+                          disabled={submitting}
+                        />
+                      </UnderlineField>
+
+                      <button type="submit" className="ls-primary-btn" disabled={submitting}>
+                        <span>{submitting ? "UPDATING…" : "RESET PASSWORD"}</span>
+                      </button>
+                    </div>
+                  )}
+                </form>
+              )}
+            </div>
+          </section>
         </div>
-      </div>
+      </main>
 
       {legalModal && (
         <LegalModal
@@ -817,7 +1137,16 @@ const LoginSignup = () => {
         />
       )}
 
-      <ToastContainer position="top-right" autoClose={3000} hideProgressBar={false} newestOnTop closeOnClick pauseOnHover draggable />
+      <ToastContainer
+        position="top-right"
+        autoClose={3000}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+        draggable
+        theme="dark"
+      />
     </>
   );
 };

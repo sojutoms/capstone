@@ -1,6 +1,6 @@
 ﻿const darkPageStyles = {
   pageContainer: {
-    background: 'var(--bg-primary)',
+    background: 'transparent',
     minHeight: '100vh',
     color: 'var(--text-primary)',
   },

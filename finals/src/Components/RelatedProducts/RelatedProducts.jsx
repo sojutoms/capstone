@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useContext, useMemo } from "react";
+import { Link } from "react-router-dom";
 import "./RelatedProducts.css";
 import Item from "../Item/Item";
-import { Link } from "react-router-dom";
-import API_BASE_URL from "../../services/api";
+import Skeleton from "../Skeleton/Skeleton";
+import { ShopContext } from "../../Context/ShopContext";
 
 const getSubCategories = (item) => {
   if (Array.isArray(item?.subCategories) && item.subCategories.length > 0)
@@ -13,73 +14,78 @@ const getSubCategories = (item) => {
 };
 
 const RelatedProducts = ({ category, subCategory, currentProductId }) => {
-  const [relatedProducts, setRelatedProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { all_product, isLoadingProducts } = useContext(ShopContext);
 
-  useEffect(() => {
-    setLoading(true);
+  const relatedProducts = useMemo(() => {
+    if (!Array.isArray(all_product) || all_product.length === 0) return [];
+    const normalizedSub = subCategory?.toLowerCase().trim();
+    const normalizedCat = category?.toLowerCase().trim();
 
-    fetch(`${API_BASE_URL}/allproducts`)
-      .then((res) => res.json())
-      .then((data) => {
-        const normalizedSub = subCategory?.toLowerCase().trim();
-        const normalizedCat = category?.toLowerCase().trim();
+    const active = all_product.filter(
+      (item) => item && !item.isDeleted && Number(item.id) !== Number(currentProductId)
+    );
 
-        const filtered = data.filter((item) => {
-          if (item.id === currentProductId) return false;
+    const sameSub = normalizedSub
+      ? active.filter((item) =>
+          getSubCategories(item).some((s) => String(s).toLowerCase().trim() === normalizedSub)
+        )
+      : [];
 
-          const itemSubs = getSubCategories(item);
-          const itemCat = item.category?.toLowerCase().trim();
+    const sameCat = normalizedCat
+      ? active.filter((item) => String(item.category || "").toLowerCase().trim() === normalizedCat)
+      : active;
 
-          if (normalizedSub && itemSubs.length > 0) {
-            return itemSubs.some((s) => s.toLowerCase().trim() === normalizedSub);
-          }
+    const merged = [];
+    const seen = new Set();
+    for (const item of [...sameSub, ...sameCat, ...active]) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+      if (merged.length >= 4) break;
+    }
+    return merged;
+  }, [all_product, category, subCategory, currentProductId]);
 
-          return itemCat === normalizedCat;
-        });
+  const rawCat = String(category || "shoes").toLowerCase();
+  const seeAllHref = `/${rawCat}`;
 
-        setRelatedProducts(filtered.slice(0, 4));
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Error fetching related products:", err);
-        setLoading(false);
-      });
-  }, [category, subCategory, currentProductId]);
-
-  const seeAllHref = subCategory
-    ? `/${category}?sub=${encodeURIComponent(subCategory)}`
-    : `/${category}`;
+  if (!isLoadingProducts && relatedProducts.length === 0) return null;
 
   return (
-    <div className="relatedproducts">
-      <h1>Related Products</h1>
-
-      <div className="relatedproducts-item">
-        {loading ? (
-          <p>Loading...</p>
-        ) : relatedProducts.length === 0 ? (
-          <p>No related products found</p>
-        ) : (
-          relatedProducts.map((item, i) => (
-            <Item
-              key={i}
-              id={item.id}
-              name={item.name}
-              image={item.image}
-              sizes={item.sizes || item.variants || item.price_map}
-              new_price={item.new_price}
-            />
-          ))
-        )}
+    <section className="relatedproducts" aria-labelledby="you-may-also-like-heading">
+      <div className="relatedproducts-header">
+        <h2 id="you-may-also-like-heading" className="relatedproducts-title">
+          YOU MAY ALSO LIKE
+        </h2>
+        <Link to={seeAllHref} className="relatedproducts-see-all">
+          SEE ALL
+        </Link>
       </div>
 
-      {!loading && relatedProducts.length > 0 && (
-        <Link to={seeAllHref} className="see-all-button">
-          See All
-        </Link>
-      )}
-    </div>
+      <div className="relatedproducts-grid">
+        {isLoadingProducts && relatedProducts.length === 0
+          ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} />)
+          : relatedProducts.map((item) => (
+              <Item
+                key={item.id}
+                id={item.id}
+                name={item.name}
+                image={item.image}
+                subImages={item.subImages}
+                brand={item.brand}
+                category={item.category}
+                stock={item.stock}
+                available={item.available}
+                sizes={item.sizes || item.variants || item.price_map}
+                price={item.price}
+                new_price={item.new_price}
+                isNew={Boolean(item.isNew)}
+                isJustIn={item.isJustIn}
+                isTopSellerInBrand={item.isTopSellerInBrand}
+              />
+            ))}
+      </div>
+    </section>
   );
 };
 

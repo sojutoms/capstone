@@ -1,0 +1,318 @@
+.vf-section {
+  width: 100%;
+  background: var(--bg-primary);
+  padding: 64px 0 36px;
+}
+
+.vf-shell {
+  max-width: var(--site-max-width, 1320px);
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.vf-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.vf-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--accent-red);
+}
+
+.vf-eyebrow-dash {
+  width: 24px;
+  height: 2px;
+  background: var(--accent-red);
+}
+
+.vf-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 4vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+/* ── 3-Column Equal-Height Cards ───────────────────────────────── */
+.vf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.vf-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.vf-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.vf-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vf-icon-badge {
+  width: 42px;
+  height: 42px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.vf-icon-badge svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vf-icon-badge--store {
+  color: var(--accent-red);
+}
+
+.vf-card-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.1;
+}
+
+.vf-card-sub {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 2px 0 0;
+}
+
+.vf-live-pill {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent-red);
+  white-space: nowrap;
+}
+
+.vf-follow-chip {
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+  border-radius: 9999px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.vf-follow-chip:hover {
+  border-color: var(--accent-red);
+  background: var(--accent-red);
+  color: var(--accent-on-red);
+}
+
+/* ── Store Map Card Body ───────────────────────────────────────── */
+.vf-map-wrap {
+  position: relative;
+  width: 100%;
+  height: 290px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+}
+
+.vf-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.vf-map-canvas .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(195deg) brightness(0.84) contrast(0.95);
+}
+
+[data-theme='light'] .vf-map-canvas .leaflet-tile-pane {
+  filter: none;
+}
+
+.vf-map-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+  z-index: 2;
+}
+
+.vf-store-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.vf-store-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.vf-store-row a:hover {
+  color: var(--text-primary);
+}
+
+.vf-store-icon {
+  color: var(--accent-red);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ── Live Original Social Embeds (Instagram & Facebook) ────────── */
+.vf-embed-wrap {
+  flex: 1;
+  width: 100%;
+  min-height: 420px;
+  max-height: 440px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+}
+
+.vf-ig-iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  border: none;
+  display: block;
+  background: var(--bg-primary);
+}
+
+.vf-embed-wrap--fb {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.vf-embed-wrap--fb .fb-page,
+.vf-embed-wrap--fb .fb-page span,
+.vf-embed-wrap--fb iframe {
+  width: 100% !important;
+  min-height: 420px;
+}
+
+/* ── Equal-Height Card Footer Pill Buttons (>=44px) ────────────── */
+.vf-card-foot {
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.vf-btn-primary,
+.vf-btn-outline {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.vf-btn-primary {
+  background: var(--accent-red);
+  color: var(--accent-on-red);
+  border: 1px solid var(--accent-red);
+}
+
+.vf-btn-primary:hover {
+  background: var(--accent-crimson-hover);
+}
+
+.vf-btn-outline {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+}
+
+.vf-btn-outline:hover {
+  border-color: var(--text-primary);
+  background: rgba(var(--text-primary-rgb), 0.05);
+}
+
+@media (max-width: 1024px) {
+  .vf-shell {
+    padding: 0 24px;
+  }
+
+  .vf-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .vf-section {
+    padding: 48px 0 28px;
+  }
+
+  .vf-shell {
+    padding: 0 16px;
+  }
+
+  .vf-card {
+    padding: 20px;
+  }
+}

@@ -8,29 +8,41 @@ const RecentlyViewed = ({ currentProductId }) => {
   const [recentProducts, setRecentProducts] = useState([]);
 
   useEffect(() => {
-    const stored = localStorage.getItem("recentlyViewed");
-    let viewedList = stored ? JSON.parse(stored) : [];
+    try {
+      const stored = localStorage.getItem("recentlyViewed");
+      let viewedList = stored ? JSON.parse(stored) : [];
+      if (!Array.isArray(viewedList)) viewedList = [];
 
-    if (currentProductId) {
-      viewedList = viewedList.filter(p => p.id !== currentProductId);
+      if (currentProductId) {
+        viewedList = viewedList.filter((p) => Number(p.id) !== Number(currentProductId));
+      }
+
+      const fresh = viewedList
+        .map((entry) => {
+          const live = Array.isArray(all_product)
+            ? all_product.find((p) => Number(p.id) === Number(entry.id) && !p.isDeleted)
+            : null;
+          return live || (entry && entry.id ? entry : null);
+        })
+        .filter(Boolean);
+
+      setRecentProducts(fresh.slice(0, 4));
+    } catch {
+      setRecentProducts([]);
     }
-
-    const fresh = viewedList
-      .map((entry) => all_product.find((p) => p.id === entry.id && !p.isDeleted))
-      .filter(Boolean);
-
-    setRecentProducts(fresh.slice(0, 4));
   }, [currentProductId, all_product]);
 
   if (recentProducts.length === 0) return null;
 
   return (
-    <div className="recently-viewed">
+    <section className="recently-viewed" aria-labelledby="recently-viewed-heading">
       <div className="recently-viewed-header">
-        <span className="recently-viewed-line"></span>
-        <h2>Recently Viewed</h2>
-        <span className="recently-viewed-line"></span>
+        <p className="recently-viewed-eyebrow">YOUR HISTORY</p>
+        <h2 id="recently-viewed-heading" className="recently-viewed-title">
+          RECENTLY VIEWED
+        </h2>
       </div>
+
       <div className="recently-viewed-grid">
         {recentProducts.map((item) => (
           <Item
@@ -38,16 +50,21 @@ const RecentlyViewed = ({ currentProductId }) => {
             id={item.id}
             name={item.name}
             image={item.image}
-            new_price={item.new_price}
+            subImages={item.subImages}
+            brand={item.brand}
+            category={item.category}
+            stock={item.stock}
+            available={item.available}
+            sizes={item.sizes || item.variants || item.price_map}
             price={item.price}
-            sizes={item.sizes}
-            isNew={item.isNew}
+            new_price={item.new_price}
+            isNew={Boolean(item.isNew)}
             isJustIn={item.isJustIn}
             isTopSellerInBrand={item.isTopSellerInBrand}
           />
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 

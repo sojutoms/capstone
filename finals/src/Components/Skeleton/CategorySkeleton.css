@@ -2,27 +2,30 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  background: var(--glass-bg);
-  padding: 15px;
-  border-radius: 12px;
-  border: 1px solid var(--glass-border);
+  background: var(--bg-card);
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
   overflow: hidden;
 }
 
 .skeleton-image-wrapper {
   width: 100%;
-  aspect-ratio: 1/1;
-  background: var(--bg-tertiary);
-  border-radius: 8px;
+  aspect-ratio: 1 / 1;
+  background: #1A1A1D;
   position: relative;
   overflow: hidden;
 }
 
+[data-theme='light'] .skeleton-image-wrapper {
+  background: #EFEFF2;
+}
+
 .skeleton-info {
+  padding: 14px 16px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .skeleton-line {
@@ -32,37 +35,35 @@
   overflow: hidden;
 }
 
-.skeleton-title {
-  width: 80%;
-  height: 20px;
+.skeleton-brand {
+  width: 34%;
+  height: 10px;
 }
 
-.skeleton-meta {
-  width: 40%;
+.skeleton-title {
+  width: 82%;
   height: 14px;
+  margin-bottom: 6px;
+}
+
+.skeleton-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
 }
 
 .skeleton-price {
-  width: 30%;
-  height: 24px;
-  margin-top: 10px;
+  width: 36%;
+  height: 14px;
 }
 
-.skeleton-shimmer {
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 200%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--glass-bg-hover) 50%,
-    transparent 100%
-  );
-  animation: shimmer-anim 1.5s infinite;
+.skeleton-spec {
+  width: 28%;
+  height: 11px;
 }
 
+.skeleton-shimmer,
 .skeleton-line::after {
   content: "";
   position: absolute;
@@ -73,13 +74,13 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--glass-bg-hover) 50%,
+    rgba(255, 255, 255, 0.05) 50%,
     transparent 100%
   );
-  animation: shimmer-anim 1.5s infinite;
+  animation: sc-shimmer 1.5s infinite;
 }
 
-@keyframes shimmer-anim {
+@keyframes sc-shimmer {
   100% {
     transform: translateX(100%);
   }

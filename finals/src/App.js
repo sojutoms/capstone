@@ -49,6 +49,10 @@ function App() {
   return (
     <ThemeProvider>
       <div className="app-wrapper">
+        <div className="site-ambient-bg" aria-hidden="true">
+          <div className="site-glow site-glow--red" />
+          <div className="site-glow site-glow--white" />
+        </div>
         <BrowserRouter>
           <AdminTrigger />
           <ScrollToTop />

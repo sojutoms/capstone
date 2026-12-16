@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import "./ChatWidget.css";
 import API_BASE_URL from "../../services/api";
+import goodsolesLogo from "../Assets/logo.png";
 
 const STORAGE_KEY = "gs_chat_sessions";
 const MAX_SESSIONS = 20;
@@ -8,7 +9,8 @@ const TITLE_MAX = 28;
 
 const WELCOME_MESSAGE = {
   role: "assistant",
-  content: "Hi! I'm the GoodSoles PH assistant. Ask me about shipping, orders, returns, or anything else — how can I help?",
+  content:
+    "Hi! I'm the GoodSoles PH assistant. Ask me about shipping, orders, returns, or anything else — how can I help?",
 };
 
 const makeSession = () => ({
@@ -37,7 +39,7 @@ const loadSessions = () => {
     const parsed = raw ? JSON.parse(raw) : null;
     if (Array.isArray(parsed) && parsed.length > 0) return parsed;
   } catch {
-    // fall through to a fresh session
+    // fall through
   }
   return [makeSession()];
 };
@@ -45,26 +47,33 @@ const loadSessions = () => {
 const titleFromMessage = (text) =>
   text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX).trim()}…` : text;
 
-const ChatBubbleIcon = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
-    <path d="M4 4h16v12H8l-4 4V4z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
+const Logo3DIcon = () => (
+  <span className="logo-3d-scene" aria-hidden="true">
+    <span className="logo-3d-rotor">
+      <span className="logo-3d-face logo-3d-face--front">
+        <img src={goodsolesLogo} alt="" className="logo-3d-img" draggable="false" />
+      </span>
+      <span className="logo-3d-face logo-3d-face--back">
+        <img src={goodsolesLogo} alt="" className="logo-3d-img" draggable="false" />
+      </span>
+    </span>
+  </span>
 );
 
 const CloseIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
     <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
   </svg>
 );
 
 const SendIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
     <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
 const PlusIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden focusable="false">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
     <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
   </svg>
 );
@@ -80,6 +89,7 @@ const ChatWidget = () => {
   const inputRef = useRef(null);
 
   const activeSession = sessions.find((s) => s.id === activeId) || sessions[0];
+
   useEffect(() => {
     const handleOpen = () => setOpen(true);
     window.addEventListener("open-chatbot", handleOpen);
@@ -134,7 +144,11 @@ const ChatWidget = () => {
     setSessions((prev) =>
       prev.map((s) =>
         s.id === activeId
-          ? { ...s, messages: nextMessages, title: isFirstUserMessage ? titleFromMessage(text) : s.title }
+          ? {
+              ...s,
+              messages: nextMessages,
+              title: isFirstUserMessage ? titleFromMessage(text) : s.title,
+            }
           : s
       )
     );
@@ -171,11 +185,15 @@ const ChatWidget = () => {
   return (
     <>
       <button
+        type="button"
         className={`chat-fab ${open ? "chat-fab--hidden" : ""}`}
         onClick={() => setOpen(true)}
-        aria-label="Open chat"
+        aria-label="Open GoodSoles Assistant chat"
       >
-        <ChatBubbleIcon />
+        <span className="chat-fab-orb">
+          <Logo3DIcon />
+        </span>
+        <span className="chat-fab-shadow" aria-hidden="true" />
       </button>
 
       <div className={`chat-panel ${open ? "chat-panel--open" : ""}`}>
@@ -184,7 +202,12 @@ const ChatWidget = () => {
             <p className="chat-panel-title">GoodSoles Assistant</p>
             <p className="chat-panel-subtitle">Usually replies in seconds</p>
           </div>
-          <button className="chat-panel-close" onClick={() => setOpen(false)} aria-label="Close chat">
+          <button
+            type="button"
+            className="chat-panel-close"
+            onClick={() => setOpen(false)}
+            aria-label="Close chat"
+          >
             <CloseIcon />
           </button>
         </div>
@@ -193,19 +216,29 @@ const ChatWidget = () => {
           {sessions.map((s) => (
             <button
               key={s.id}
+              type="button"
               className={`chat-tab ${s.id === activeId ? "chat-tab--active" : ""}`}
               onClick={() => setActiveId(s.id)}
               title={s.title}
             >
               <span className="chat-tab-label">{s.title}</span>
               {sessions.length > 1 && (
-                <span className="chat-tab-close" onClick={(e) => closeTab(s.id, e)} aria-label="Close chat tab">
+                <span
+                  className="chat-tab-close"
+                  onClick={(e) => closeTab(s.id, e)}
+                  aria-label="Close chat tab"
+                >
                   <CloseIcon />
                 </span>
               )}
             </button>
           ))}
-          <button className="chat-tab-new" onClick={newChat} aria-label="New chat">
+          <button
+            type="button"
+            className="chat-tab-new"
+            onClick={newChat}
+            aria-label="New chat"
+          >
             <PlusIcon />
           </button>
         </div>
@@ -218,7 +251,9 @@ const ChatWidget = () => {
           ))}
           {sending && (
             <div className="chat-bubble chat-bubble--assistant chat-bubble--typing">
-              <span></span><span></span><span></span>
+              <span />
+              <span />
+              <span />
             </div>
           )}
           {error && <div className="chat-error">{error}</div>}
@@ -234,7 +269,12 @@ const ChatWidget = () => {
             placeholder="Type your question..."
             rows={1}
           />
-          <button onClick={send} disabled={sending || !input.trim()} aria-label="Send message">
+          <button
+            type="button"
+            onClick={send}
+            disabled={sending || !input.trim()}
+            aria-label="Send message"
+          >
             <SendIcon />
           </button>
         </div>

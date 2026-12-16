@@ -1,46 +1,56 @@
 .breadcrum {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 28px 32px 0;
+}
+
+.breadcrum-list {
+  list-style: none;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  color: var(--text-muted);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 400;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   margin: 0;
-  padding: 20px 0;
-  max-width: 1400px;
-  width: 92%;
-  margin: 0 auto;
-}
-
-.breadcrum a {
-  color: var(--text-muted);
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.breadcrum a:hover {
-  color: var(--accent-gold);
-}
-
-.breadcrum span:last-child {
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
-@media (max-width: 1024px) {
-  .breadcrum {
-    font-size: 11px;
-    padding: 16px 20px;
-    width: 100%;
-  }
+.breadcrum-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: color 0.18s ease;
 }
 
-@media (max-width: 768px) {
+.breadcrum-link:hover {
+  color: var(--text-primary);
+}
+
+.breadcrum-sep {
+  opacity: 0.45;
+  user-select: none;
+}
+
+.breadcrum-current {
+  color: var(--text-primary);
+  opacity: 0.85;
+  max-width: 46ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
   .breadcrum {
-    font-size: 10px;
-    padding: 14px 16px;
-    gap: 6px;
+    padding: 18px 20px 0;
+  }
+
+  .breadcrum-current {
+    max-width: 26ch;
   }
 }

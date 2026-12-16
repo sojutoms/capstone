@@ -1,26 +1,30 @@
 .skeleton-card {
   width: 100%;
-  aspect-ratio: 1/1.2;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
 .skeleton-image {
   width: 100%;
-  flex: 1;
-  background: var(--bg-tertiary);
+  aspect-ratio: 1 / 0.88;
+  background: var(--bg-elevated);
 }
 
 .skeleton-title {
-  width: 70%;
-  height: 16px;
+  width: 72%;
+  height: 12px;
+  margin: 14px 16px 8px;
   background: var(--bg-tertiary);
 }
 
 .skeleton-price {
-  width: 40%;
-  height: 14px;
+  width: 38%;
+  height: 12px;
+  margin: 0 16px 16px;
   background: var(--bg-tertiary);
 }
 
@@ -28,6 +32,10 @@
   position: relative;
   overflow: hidden;
   border-radius: 4px;
+}
+
+.skeleton-image.shim {
+  border-radius: 0;
 }
 
 .shim::after {
@@ -40,7 +48,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--glass-bg-hover) 50%,
+    rgba(255, 255, 255, 0.05) 50%,
     transparent 100%
   );
   animation: shimmer 1.5s infinite;
