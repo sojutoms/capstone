@@ -13,7 +13,7 @@ const {
 } = require("./securityController");
 const AuditLog = require("../models/AuditLog");
 const LoginAttempt = require("../models/LoginAttempt");
-const { sendPushToUser } = require("../utils/pushNotifications");
+const { sendPushToUser, sendOrderStatusPush } = require("../utils/pushNotifications");
 
 const ADMIN_MAX_FAILED_LOGINS = 5;
 const ADMIN_LOCKOUT_MS = 10 * 60 * 1000;
@@ -291,6 +291,11 @@ const updateOrderStatus = async (req, res) => {
           if (typeof enqueueRefundIfNeeded === "function") await enqueueRefundIfNeeded(order);
         } catch (err) { console.error("refund background task error:", err); }
       })();
+    }
+
+    // Notify customer on mobile whenever staff/admin changes the order status
+    if (order.status !== orderBefore.status) {
+      sendOrderStatusPush(order);
     }
 
     // Audit log for order status change

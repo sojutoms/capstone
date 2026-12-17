@@ -7,7 +7,7 @@ const { ShoeSequence } = require("../models/index");
 const { normalizeProductSizes, convertMapToDbShape, getSizePriceFromMap } = require("../utils/sizes");
 const { getReservedQtyForItem } = require("../utils/reservations");
 const { computeVoucherDiscount } = require("../utils/vouchers");
-const { sendPushToUser } = require("../utils/pushNotifications");
+const { sendPushToUser, sendOrderStatusPush } = require("../utils/pushNotifications");
 
 const SIMPLE_CATEGORIES = ["bags", "collectibles"];
 const NCR_PSGC_CODE = "1300000000";
@@ -331,22 +331,7 @@ const adminUpdateOrderStatus = async (req, res) => {
     const saved = order.toObject();
 
     // Notify the customer on mobile about the status update (fire-and-forget)
-    if (saved.userId) {
-      const statusCopy = {
-        confirmed:  { title: "Order Confirmed",   body: `Your order #${saved.orderNumber} has been confirmed and is being prepared.` },
-        processing: { title: "Order Processing",  body: `Your order #${saved.orderNumber} is now being processed.` },
-        shipping:   { title: "Order Out for Delivery", body: `Your order #${saved.orderNumber} is on the way${saved.rider?.name ? ` with ${saved.rider.name}` : ""}.` },
-        shipped:    { title: "Order Shipped",     body: `Your order #${saved.orderNumber} has been shipped.` },
-        delivered:  { title: "Order Delivered",   body: `Your order #${saved.orderNumber} has been delivered. Tap to confirm receipt.` },
-        cancelled:  { title: "Order Cancelled",   body: `Your order #${saved.orderNumber} has been cancelled.` },
-      }[saved.status];
-      if (statusCopy) {
-        sendPushToUser(saved.userId, {
-          ...statusCopy,
-          data: { screen: "OrderHistory", orderNumber: saved.orderNumber, status: saved.status },
-        });
-      }
-    }
+    sendOrderStatusPush(saved);
 
     return res.json({
       success: true,

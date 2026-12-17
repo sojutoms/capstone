@@ -377,6 +377,8 @@ export default function ProfileScreen({ navigation }) {
         </View>
 
         <Section title="ACCOUNT" styles={styles}>
+          <MenuItem styles={styles} colors={colors} icon="receipt-outline" label="Order History" sublabel="View and track your orders" onPress={() => navigation.navigate("OrderHistory")} />
+          <View style={styles.itemDivider} />
           <MenuItem styles={styles} colors={colors} icon="home-outline" label="Delivery Addresses" sublabel="Manage saved addresses" onPress={() => navigation.navigate("Addresses")} />
           <View style={styles.itemDivider} />
           <MenuItem styles={styles} colors={colors} icon="pricetag-outline" label="Vouchers & Promos" sublabel="Apply discount codes" onPress={() => navigation.navigate("Vouchers")} />

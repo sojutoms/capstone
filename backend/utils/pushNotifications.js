@@ -68,4 +68,32 @@ const sendPushToUser = async (userId, { title, body, data = {} }) => {
   }
 };
 
-module.exports = { sendPushToUser, isValidExpoToken };
+const buildOrderStatusNotification = (order) => {
+  if (!order) return null;
+  const num = order.orderNumber;
+  const riderBits = [order.rider?.name, order.rider?.plate ? `(${order.rider.plate})` : ""].filter(Boolean).join(" ");
+  const copy = {
+    confirmed:  { title: "Order Confirmed",        body: `Your order #${num} has been confirmed and is being prepared.` },
+    processing: { title: "Order Processing",       body: `Your order #${num} is now being processed.` },
+    shipping:   { title: "Order Out for Delivery", body: `Your order #${num} is on the way${riderBits ? ` with ${riderBits}` : ""}.` },
+    shipped:    { title: "Order Shipped",          body: `Your order #${num} has been shipped.` },
+    delivered:  { title: "Order Delivered",        body: `Your order #${num} has been delivered. Tap to confirm receipt.` },
+    completed:  { title: "Order Completed",        body: `Your order #${num} is now marked as completed. Thank you for shopping with GoodSoles!` },
+    cancelled:  { title: "Order Cancelled",        body: `Your order #${num} has been cancelled.` },
+    refunded:   { title: "Order Refunded",         body: `Your refund for order #${num} has been completed.` },
+  }[String(order.status || "").toLowerCase()];
+
+  if (!copy) return null;
+  return {
+    ...copy,
+    data: { screen: "OrderHistory", orderNumber: num, status: order.status },
+  };
+};
+
+const sendOrderStatusPush = (order) => {
+  if (!order?.userId) return;
+  const payload = buildOrderStatusNotification(order);
+  if (payload) sendPushToUser(order.userId, payload);
+};
+
+module.exports = { sendPushToUser, sendOrderStatusPush, isValidExpoToken };
