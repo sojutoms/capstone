@@ -56,14 +56,16 @@ export const BASE_URL = resolveBaseUrl();
 //
 // Whenever BASE_URL is HTTPS (the default — points at the deployed backend),
 // AR uses it directly. If someone flips EXPO_PUBLIC_API_URL to a plain-HTTP
-// LAN backend for local backend work, they can also set EXPO_PUBLIC_AR_URL
-// to an HTTPS tunnel URL just for the AR page.
+// LAN backend or tests new effects against the deployed catalog, set
+// EXPO_PUBLIC_AR_URL in .env.local to an HTTPS tunnel for the AR page.
 export const AR_BASE_URL_OVERRIDE = process.env.EXPO_PUBLIC_AR_URL || "";
 
 const isHttps = (u) => typeof u === "string" && u.startsWith("https://");
 
-export const AR_BASE_URL = AR_BASE_URL_OVERRIDE
-  || (isHttps(BASE_URL) ? BASE_URL : "");
+// Release builds always use the licensed production domain.
+export const AR_BASE_URL = __DEV__
+  ? (AR_BASE_URL_OVERRIDE || (isHttps(BASE_URL) ? BASE_URL : ""))
+  : PROD_URL;
 
 export const AR_IS_AVAILABLE = !!AR_BASE_URL;
 

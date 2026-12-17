@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const Product = require("../models/Product");
+const { withCatalogModel } = require("../utils/catalogModels");
 const Users = require("../models/Users");
 const Orders = require("../models/Orders");
 const { ShoeSequence, Review } = require("../models/index");
@@ -341,7 +342,7 @@ const restoreProduct = async (req, res) => {
 const getFeatured = async (req, res) => {
   try {
     const top = await Product.find({ isDeleted: { $ne: true } }).sort({ salesCount: -1 }).limit(4);
-    res.json(top);
+    res.json(top.map(product => withCatalogModel(product.toObject())));
   } catch (err) { res.status(500).json({ success: false }); }
 };
 

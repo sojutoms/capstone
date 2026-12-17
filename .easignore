@@ -14,3 +14,9 @@ mobile/dist/
 mobile/web-build/
 mobile/android/
 mobile/ios/
+
+/build/
+/mobile.zip
+**/.env
+**/.env.*
+*.log

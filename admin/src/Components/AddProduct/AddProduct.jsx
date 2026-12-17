@@ -162,7 +162,7 @@ const AddProduct = ({ onAdded }) => {
   const [committedMainUrl, setCommittedMainUrl] = useState("");
   const [committedSubUrls, setCommittedSubUrls] = useState([]);
 
-  // Optional per-product DeepAR .deepar file (shoe category only). Uploaded
+  // Optional per-product DeepAR .deepar file (shoes and watches). Uploaded
   // immediately on file-select — same pattern as the images above — so
   // submit just references the already-saved filename.
   const [arEffectFile, setArEffectFile] = useState(null);
@@ -304,7 +304,7 @@ const AddProduct = ({ onAdded }) => {
     }
   };
 
-  // ── AR effect (.deepar): upload immediately on file select, shoes only ────
+  // ── AR effect (.deepar): upload immediately on file select, shoes and watches ────
   const handleArEffectFile = async (e) => {
     const file = e.target.files?.[0] || null;
     setArEffectFile(file);
@@ -494,7 +494,7 @@ const AddProduct = ({ onAdded }) => {
         image: committedMainUrl,
         subImages: committedSubUrls,
         subCategories: isShoeCategory ? selectedSubCategories : [],
-        ...(isShoeCategory && arEffectFilename ? { deeparEffect: arEffectFilename } : {}),
+        ...((isShoeCategory || isWatchCategory) && arEffectFilename ? { deeparEffect: arEffectFilename } : {}),
         ...(isSimpleCategory
           ? { stock: Number(singleStock || 0), price: (() => { const c = priceStringToCents(singlePrice || ""); return Number.isFinite(c) ? c / 100 : 0; })() }
           : { sizes: activeSizes.map((s) => { const obj = sizes[s] || {}; const c = priceStringToCents(obj.price || ""); return { size: String(s), quantity: Number(obj.quantity || 0), price: Number.isFinite(c) ? c / 100 : 0 }; }) }
@@ -661,7 +661,7 @@ const AddProduct = ({ onAdded }) => {
             </div>
           )}
 
-          {isShoeCategory && (
+          {(isShoeCategory || isWatchCategory) && (
             <div className="form-section">
               <label className="form-label">AR TRY-ON EFFECT <span className="label-hint">(OPTIONAL)</span></label>
               <div className="ar-effect-upload-row">
@@ -681,7 +681,9 @@ const AddProduct = ({ onAdded }) => {
                 )}
               </div>
               <p className="model3d-hint">
-                A DeepAR effect exported for this shoe specifically. Leave empty to use the shared demo effect on mobile.
+                {isWatchCategory
+                  ? "Upload a DeepAR wrist effect for this watch. Leave empty to preview the Seiko Diver."
+                  : "Upload a DeepAR foot effect for this shoe. Leave empty to disable try-on."}
               </p>
               {arEffectError && <div className="field-error">{arEffectError}</div>}
             </div>

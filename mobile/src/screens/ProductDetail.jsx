@@ -1,3 +1,4 @@
+import { getTryOn } from "../utils/tryOn";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { BASE_URL } from "../api/config";
 import {
@@ -131,7 +132,8 @@ export default function ProductDetailScreen({ route }) {
   // "bags"/"collectibles" (brand lives in its own product.brand field). That
   // mismatch meant this was always false, so the button never showed at all.
   const isShoe   = (product?.category || "").toLowerCase() === "shoes";
-  const hasArEffect = !!product?.model3d?.deeparEffect;
+  const { isWatch, usesSeiko, effectFile } = getTryOn(product);
+  const hasArEffect = !!effectFile;
 
   if (!product) {
     return (
@@ -484,12 +486,7 @@ export default function ProductDetailScreen({ route }) {
           </PressScale>
         </View>
 
-        {/* ══ AR TRY ON BUTTON ══
-            Only enabled when this product has its own per-shoe .deepar
-            effect (set in the admin Edit/Add Product form) — there's no
-            generic fallback shoe to try on, so without one this is disabled
-            rather than silently opening an unrelated demo effect. */}
-        {isShoe && (
+        {(isShoe || isWatch) && (
           <View style={s.arWrapper}>
             <TouchableOpacity
               style={[s.arBtn, !hasArEffect && s.arBtnDisabled]}
@@ -497,9 +494,9 @@ export default function ProductDetailScreen({ route }) {
               activeOpacity={hasArEffect ? 0.85 : 1}
               disabled={!hasArEffect}
             >
-              <Ionicons name="footsteps-outline" size={18} color={hasArEffect ? colors.accentGoldLight : colors.textMuted} />
+              <Ionicons name={isWatch ? "watch-outline" : "footsteps-outline"} size={18} color={hasArEffect ? colors.accentGoldLight : colors.textMuted} />
               <Text style={[s.arBtnText, !hasArEffect && s.arBtnTextDisabled]}>
-                {hasArEffect ? "TRY ON WITH AR" : "AR TRY-ON NOT AVAILABLE FOR THIS ITEM"}
+                {usesSeiko ? "TRY SEIKO DIVER IN AR" : hasArEffect ? "TRY ON WITH AR" : "AR TRY-ON NOT AVAILABLE FOR THIS ITEM"}
               </Text>
               {hasArEffect && <Text style={s.arBtnChev}>›</Text>}
             </TouchableOpacity>

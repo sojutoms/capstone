@@ -51,6 +51,9 @@ function sizesArrayOrMapToMap(sizes = {}, defaultPrice = 0) {
 }
 
 const shoeSizes = FALLBACK_SHOE_SIZES;
+// Editing an AR effect must preserve watch sizes in millimeters.
+const sizeKeys = (product, liveSizes) =>
+  product.category === "watch" ? Object.keys(liveSizes) : shoeSizes;
 
 const buildSizesFromSequences = (sequences = []) => {
   const out = {};
@@ -154,7 +157,7 @@ const ProductManagement = () => {
   const [editingProduct, setEditingProduct] = useState(null);
   const [editedDetails, setEditedDetails] = useState(null);
 
-  // Optional per-product DeepAR .deepar file (shoe category only, edit modal).
+  // Optional per-product DeepAR .deepar file (shoes and watches, edit modal).
   // Local to "which file is queued to replace the current one this session" —
   // reset whenever a different product is opened for editing.
   const [arEffectFile, setArEffectFile] = useState(null);
@@ -337,7 +340,7 @@ const ProductManagement = () => {
       return;
     }
     const liveSizes = getEffectiveSizes(product);
-    const editedSizes = shoeSizes.reduce((acc, s) => { acc[s] = { quantity: liveSizes[s]?.quantity || 0, price: liveSizes[s]?.price || 0 }; return acc; }, {});
+    const editedSizes = sizeKeys(product, liveSizes).reduce((acc, s) => { acc[s] = { quantity: liveSizes[s]?.quantity || 0, price: liveSizes[s]?.price || 0 }; return acc; }, {});
     setEditedDetails({ ...product, sizes: editedSizes, subCategories: Array.isArray(product.subCategories) ? product.subCategories : [], colorways, _newSubFiles: [], _newSubPreviews: [] });
   };
 
@@ -504,7 +507,7 @@ const ProductManagement = () => {
         if (!epRes.ok) { showToast({ message: epBody.error || "Failed to save product", type: "error" }); return; }
       } else {
         const liveSizes = getEffectiveSizes(editingProduct);
-        const sizesPayloadArray = shoeSizes.map((s) => ({ size: String(s), quantity: Number(liveSizes[s]?.quantity || 0), price: Number(liveSizes[s]?.price || 0) }));
+        const sizesPayloadArray = sizeKeys(editingProduct, liveSizes).map((s) => ({ size: String(s), quantity: Number(liveSizes[s]?.quantity || 0), price: Number(liveSizes[s]?.price || 0) }));
         const deeparEffectPatch = arEffectFilename ? { deeparEffect: arEffectFilename } : arEffectCleared ? { deeparEffect: "" } : {};
         const epRes = await authorizedFetch("/editproduct", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: editingProduct.id, name: editedDetails.name, category: editedDetails.category, brand: editedDetails.brand || "", description: editedDetails.description, image: editedDetails.image, subImages: finalSubImages, subCategories: editedDetails.subCategories || [], colorways: finalColorways, sizes: sizesPayloadArray, ...deeparEffectPatch }) });
         const epBody = await epRes.json().catch(() => ({}));
@@ -910,6 +913,9 @@ const ProductManagement = () => {
                   {!SIMPLE_CATEGORIES.includes((editedDetails.category || "").toLowerCase()) && (
                     <div className="form-section">
                       <label className="form-label">AR TRY-ON EFFECT <span className="form-label-hint">(OPTIONAL)</span></label>
+                      {editedDetails.category === "watch" && (
+                        <p>Upload a DeepAR wrist effect for this watch. Without one, mobile previews the Seiko Diver.</p>
+                      )}
                       {editedDetails.model3d?.deeparEffect && !arEffectFilename && !arEffectCleared && (
                         <p className="ar-effect-filename ok" style={{ marginBottom: 8 }}>
                           Current: {editedDetails.model3d.deeparEffect}
@@ -917,7 +923,7 @@ const ProductManagement = () => {
                       )}
                       {arEffectCleared && (
                         <p className="ar-effect-filename" style={{ marginBottom: 8 }}>
-                          Will revert to the shared demo effect on save.
+                          {editedDetails.category === "watch" ? "Will show the Seiko Diver on save." : "Try-on will be disabled on save."}
                         </p>
                       )}
                       <div className="ar-effect-upload-row">
@@ -966,7 +972,7 @@ const ProductManagement = () => {
                         <div className="sizes-grid-luxe">
                           {(() => {
                             const liveSizes = getEffectiveSizes(editingProduct);
-                            return shoeSizes.map((size) => {
+                            return sizeKeys(editingProduct, liveSizes).map((size) => {
                               const qty = liveSizes[size]?.quantity || 0;
                               const price = liveSizes[size]?.price || 0;
                               if (qty === 0 && price === 0) return null;

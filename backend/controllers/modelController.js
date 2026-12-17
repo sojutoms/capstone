@@ -4,6 +4,7 @@ const os = require("os");
 const path = require("path");
 const axios = require("axios");
 const Product = require("../models/Product");
+const { catalogModelPath, withCatalogModel } = require("../utils/catalogModels");
 const { createMultiviewTask, pollTaskUntilDone, getTask } = require("../utils/tripo3d");
 const { renderAndUploadTurntable } = require("../utils/turntableRenderer");
 
@@ -122,9 +123,9 @@ const generateModel = async (req, res) => {
 // ─── GET /model-status/:productId ───────────────────────────────────────────
 const getModelStatus = async (req, res) => {
   try {
-    const product = await Product.findOne({ id: Number(req.params.productId) }, "model3d");
+    const product = await Product.findOne({ id: Number(req.params.productId) }, "id name model3d").lean();
     if (!product) return res.status(404).json({ success: false, error: "Product not found" });
-    res.json({ success: true, model3d: product.model3d });
+    res.json({ success: true, model3d: withCatalogModel(product).model3d });
   } catch (err) {
     console.error("getModelStatus error:", err);
     res.status(500).json({ success: false, error: "Server error" });
@@ -143,7 +144,13 @@ const getModelGlb = async (req, res) => {
       return res.status(400).json({ success: false, error: "Invalid productId" });
     }
 
-    const product = await Product.findOne({ id: productId }, "model3d").lean();
+    const product = await Product.findOne({ id: productId }, "id name model3d").lean();
+    const localModel = catalogModelPath(product);
+    if (localModel) {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Content-Type", "model/gltf-binary");
+      return res.sendFile(localModel, { maxAge: "1d" });
+    }
     const model3d = product?.model3d;
     if (!model3d || (!model3d.glbUrl && !model3d.taskId)) {
       return res.status(404).json({ success: false, error: "3D model not found for this product" });

@@ -54,23 +54,16 @@
 
   <script src="./lib/deepar.js"></script>
   <script>
-    // Ported from the shoetryon-web-js reference project — same DeepAR
-    // Web SDK, same foot-tracking config, same effect files. Loaded here
-    // inside a React Native WebView (see mobile/src/screens/ARTryOnScreen.jsx)
-    // instead of a standalone browser tab, since DeepAR has no official
-    // React Native SDK and the one community wrapper doesn't support foot
-    // tracking at all — this reuses the proven-working web implementation
-    // as-is rather than reimplementing foot tracking natively.
-
-    // Lets the RN side pick which shoe's effect to load per-product. The
-    // `effect` param is now the full Cloudinary HTTPS URL for that product's
-    // .deepar file (e.g. https://res.cloudinary.com/.../foo.deepar), since
-    // effects are stored on Cloudinary — Render's filesystem is ephemeral
-    // and can't hold uploaded files reliably. Legacy filename-only values
-    // (used before the Cloudinary switch) still resolve against the local
-    // ./effects/ folder so old dev data keeps working.
+    // Mobile passes an uploaded effect URL or a bundled filename.
     const params = new URLSearchParams(window.location.search);
-    const effectParam = params.get('effect') || 'Shoe_PBR.deepar';
+    const wrist = params.get('tracking') === 'wrist';
+    const showProgress = (message) => {
+      if (!window.ReactNativeWebView) {
+        document.getElementById('loader-wrapper').textContent = message;
+      }
+    };
+    showProgress('Waiting for camera access…');
+    const effectParam = params.get('effect') || (wrist ? 'SeikoDiver.deepar' : 'Shoe_PBR.deepar');
     const isAbsolute = /^https?:\/\//i.test(effectParam);
     const effectUrl = isAbsolute ? effectParam : `./effects/${effectParam}`;
     const effectFile = effectParam; // used only for the postMessage payload
@@ -96,21 +89,26 @@
         canvas.style.width = window.innerWidth + 'px';
         canvas.style.height = window.innerHeight + 'px';
 
+        showProgress(wrist ? 'Starting wrist tracking…' : 'Starting foot tracking…');
         const deepAR = await deepar.initialize({
-          licenseKey: '2ca88bc765c190aaf3f35e1ac0944a98770f61e50ca732ce10c45a23455fea6f2826d27335b891a6',
+          // DeepAR Web licenses are domain-specific. Keep the shoe demo's
+          // development license scoped to its original tunnel.
+          licenseKey: window.location.hostname === 'lifting-manpower-corral.ngrok-free.dev'
+            ? '7fbfb676accb4e6003998ba79daf641c5b68823701e0f577fd7f3d7c770511c09d959970830dfe3c'
+            : '2ca88bc765c190aaf3f35e1ac0944a98770f61e50ca732ce10c45a23455fea6f2826d27335b891a6',
           canvas: canvas,
           additionalOptions: {
             cameraConfig: { disableDefaultCamera: true },
-            footTrackingConfig: {
+            [wrist ? 'wristTrackingConfig' : 'footTrackingConfig']: {
               poseEstimationWasmPath: './lib/libxzimgPoseEstimation.wasm',
-              detectorPath: './lib/foot-detector-96x96x6-q8.bin',
-              trackerPath: './lib/foot-keyps-superfast-23JUN2024.bin',
-              objPath: './lib/foot-right-200.obj',
+              detectorPath: wrist ? './lib/wrist-det-9.bin' : './lib/foot-detector-96x96x6-q8.bin',
+              trackerPath: wrist ? './lib/wrist-track-181-q.bin' : './lib/foot-keyps-superfast-23JUN2024.bin',
+              objPath: wrist ? './lib/wrist-track.obj' : './lib/foot-right-200.obj',
               tfjsBackendWasmPath: './lib/tfjs-backend-wasm.wasm',
               tfjsBackendWasmSimdPath: './lib/tfjs-backend-wasm-simd.wasm',
               tfjsBackendWasmThreadedSimdPath: './lib/tfjs-backend-wasm-threaded-simd.wasm',
             },
-            hint: 'enableFootTracking',
+            hint: wrist ? 'enableWristTracking' : 'enableFootTracking',
           },
         });
 
@@ -123,15 +121,16 @@
           },
         });
 
+        showProgress(wrist ? 'Loading watch…' : 'Loading shoe…');
         await deepAR.switchEffect(effectUrl);
         notifyApp({ type: 'effectLoaded', effect: effectFile });
+        if (wrist) console.info('Watch effect loaded');
         document.getElementById('loader-wrapper').style.display = 'none';
 
       } catch (e) {
         const message = e?.message || JSON.stringify(e);
         notifyApp({ type: 'error', message });
-        document.getElementById('loader-wrapper').innerHTML =
-          '<div style="padding:20px;color:#ff6b6b;text-align:center;">Error: ' + message + '</div>';
+        document.getElementById('loader-wrapper').textContent = 'Error: ' + message;
       }
     }
 
@@ -154,13 +153,13 @@
 
         const NORMAL_BACK_CAMERA_INDEX = 3; // identified via on-device picker
         const chosen = cams[NORMAL_BACK_CAMERA_INDEX] || cams[0];
-        await startDeepAR(chosen.deviceId);
+        // Wrist try-on uses the rear camera even on phones with fewer lenses.
+        await startDeepAR(wrist ? undefined : chosen.deviceId);
 
       } catch (e) {
         const message = e?.message || JSON.stringify(e);
         notifyApp({ type: 'error', message });
-        document.getElementById('loader-wrapper').innerHTML =
-          '<div style="padding:20px;color:#ff6b6b;text-align:center;">Error: ' + message + '</div>';
+        document.getElementById('loader-wrapper').textContent = 'Error: ' + message;
       }
     })();
   </script>

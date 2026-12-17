@@ -1,3 +1,4 @@
+import { getTryOn } from "../utils/tryOn";
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
@@ -18,14 +19,6 @@ import { useTheme } from '../context/ThemeContext';
 import { useCart } from '../context/CartContext';
 import { AR_BASE_URL, AR_IS_AVAILABLE } from '../api/config';
 
-// Real foot-tracked AR via DeepAR's Web SDK, loaded in a WebView — ported
-// from testing/shoetryon-web-js (a working DeepAR demo) and served as
-// static files from the backend (see backend/public/artryon). DeepAR has
-// no official React Native SDK, and the one community wrapper
-// (react-native-deepar) only supports face tracking, not feet — so rather
-// than build a native module from scratch for both platforms, this reuses
-// the proven-working web implementation inside a WebView. Works identically
-// on Android and iOS with the same code.
 const ARTryOnScreen = ({ route, navigation }) => {
   const product = route?.params?.product;
   const selectedSize = route?.params?.selectedSize;
@@ -41,7 +34,7 @@ const ARTryOnScreen = ({ route, navigation }) => {
   // opened Try On without picking one there, bounce them back to pick one
   // instead of adding a sizeless item.
   const handleAddToCart = () => {
-    if (!selectedSize && product?.sizes) {
+    if (!selectedSize && Object.keys(product?.sizes || {}).length > 0) {
       Toast.show({ type: 'error', text1: 'Please select a size before adding it to cart.' });
       navigation.goBack();
       return;
@@ -50,15 +43,9 @@ const ARTryOnScreen = ({ route, navigation }) => {
     Toast.show({ type: 'success', text1: 'Added to cart', text2: product?.name });
   };
 
-  // Each shoe needs its own .deepar effect exported from DeepAR Studio (set
-  // in the admin Edit/Add Product form) — there's no shared fallback model,
-  // since a generic demo shoe doesn't match what the customer is actually
-  // buying. The Product Details screen already disables the entry point
-  // when this is missing; this guard covers any other way the screen could
-  // be reached (deep link, back/forward nav, etc.).
-  const effectFile = product?.model3d?.deeparEffect || null;
+  const { isWatch, usesSeiko, effectFile } = getTryOn(product);
   const arUrl = effectFile && AR_IS_AVAILABLE
-    ? `${AR_BASE_URL}/artryon/index.html?effect=${encodeURIComponent(effectFile)}`
+    ? `${AR_BASE_URL}/artryon/index.html?tracking=${isWatch ? "wrist" : "foot"}&effect=${encodeURIComponent(effectFile)}`
     : null;
 
   const handleMessage = useCallback((event) => {
@@ -140,9 +127,13 @@ const ARTryOnScreen = ({ route, navigation }) => {
           above it. */}
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      {/* ── REAL FOOT-TRACKED AR ── */}
+      {/* ── DEEPAR CAMERA ── */}
       <WebView
         source={{ uri: arUrl }}
+        // Identify app requests for both the page and its SDK assets on dev tunnels.
+        userAgent={__DEV__ && AR_BASE_URL.endsWith(".ngrok-free.dev")
+          ? "GoodSolesPH-AR/1.0"
+          : undefined}
         style={StyleSheet.absoluteFill}
         onMessage={handleMessage}
         javaScriptEnabled
@@ -161,7 +152,7 @@ const ARTryOnScreen = ({ route, navigation }) => {
 
       {!arReady && !arError && (
         <View style={s.loadingOverlay} pointerEvents="none">
-          <Ionicons name="footsteps-outline" size={36} color="#fff" style={s.loadingIcon} />
+          <Ionicons name={isWatch ? "watch-outline" : "footsteps-outline"} size={36} color="#fff" style={s.loadingIcon} />
           <ActivityIndicator size="large" color="#fff" />
           <Text style={s.loadingText}>Loading AR…</Text>
         </View>
@@ -178,7 +169,8 @@ const ARTryOnScreen = ({ route, navigation }) => {
           Back button dropped — the BACK button in the bottom card already
           covers navigation, so this is just a floating pill label now. */}
       <View style={s.topBar}>
-        <Text style={s.topBarTitle}>TRY ON</Text>
+        <Text style={s.topBarTitle}>{usesSeiko ? "SEIKO DIVER" : isWatch ? "WATCH TRY-ON" : "TRY ON"}</Text>
+        {isWatch && <Text style={{ color: "#222", fontSize: 12 }}>Point the camera at your bare wrist</Text>}
       </View>
 
       {/* ── BOTTOM PRODUCT BAR ── */}

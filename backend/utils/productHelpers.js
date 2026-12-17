@@ -1,4 +1,5 @@
 const Product = require("../models/Product");
+const { withCatalogModel } = require("./catalogModels");
 
 const SIMPLE_CATEGORIES = ["bags", "collectibles"];
 const WATCH_CATEGORIES  = ["watch"];
@@ -100,7 +101,7 @@ const formatProduct = (product, topSellerIds = new Set(), reservedMap = {}) => {
   const daysOld = (now - productDate) / (1000 * 60 * 60 * 24);
 
   return {
-    ...product,
+    ...withCatalogModel(product),
     stock: Object.keys(sizes).length > 0 ? Math.floor(Number(product.stock || 0)) : adjustedSimpleStock,
     sizes,
     priceRange: { min: minPrice, max: maxPrice },

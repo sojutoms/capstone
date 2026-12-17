@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import "./OrderHistory.css";
 import ReviewModal from "../ProductDisplay/ReviewModal";
@@ -667,7 +668,7 @@ const OrderHistory = () => {
         ))}
       </div>
 
-      {confirmModal.open && (
+      {confirmModal.open && createPortal(
         <div className="confirm-modal">
           <div className="confirm-modal-backdrop" onClick={closeCancelModal} />
           <div className="confirm-modal-box cancel-reason-modal-box">
@@ -727,7 +728,8 @@ const OrderHistory = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {receivedModal.open && (
         <div className="confirm-modal">

@@ -44,14 +44,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "GoodSoles PH needs camera access so you can try shoes on with AR."
+          "cameraPermission": "GoodSoles PH needs camera access so you can try on shoes and watches in AR."
         }
       ],
       [
         "expo-image-picker",
         {
           "photosPermission": "GoodSoles PH needs photo library access so you can upload a profile picture and receipt images.",
-          "cameraPermission": "GoodSoles PH needs camera access so you can take a photo for your profile."
+          "cameraPermission": "GoodSoles PH needs camera access so you can take profile photos and try on shoes and watches in AR."
         }
       ],
       [
