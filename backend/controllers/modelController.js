@@ -196,7 +196,13 @@ const getModelGlb = async (req, res) => {
     return res.sendFile(cachePath);
   } catch (err) {
     console.error("getModelGlb error:", err.message);
-    return res.status(502).json({ success: false, error: "Could not load 3D model" });
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    return res.status(500).json({
+      success: false,
+      error: err.message?.includes("TRIPO_API_KEY")
+        ? "3D model service is not configured (missing TRIPO_API_KEY on server)"
+        : "Could not load 3D model",
+    });
   }
 };
 
