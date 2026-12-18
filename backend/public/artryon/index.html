@@ -123,6 +123,23 @@
 
         showProgress(wrist ? 'Loading watch…' : 'Loading shoe…');
         await deepAR.switchEffect(effectUrl);
+        if (wrist) {
+          // Reuse the camera and wrist tracker when comparing the two watches.
+          const watches = ['SeikoDiver.deepar', 'OmegaSeamaster.deepar'];
+          let switching = false;
+          window.switchWatch = async (file) => {
+            if (switching || !watches.includes(file)) return;
+            switching = true;
+            try {
+              await deepAR.switchEffect(`./effects/${file}`);
+              notifyApp({ type: 'effectLoaded', effect: file });
+            } catch (error) {
+              notifyApp({ type: 'error', message: error?.message || 'Could not load this watch.' });
+            } finally {
+              switching = false;
+            }
+          };
+        }
         notifyApp({ type: 'effectLoaded', effect: effectFile });
         if (wrist) console.info('Watch effect loaded');
         document.getElementById('loader-wrapper').style.display = 'none';

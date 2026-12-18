@@ -682,7 +682,7 @@ const AddProduct = ({ onAdded }) => {
               </div>
               <p className="model3d-hint">
                 {isWatchCategory
-                  ? "Upload a DeepAR wrist effect for this watch. Leave empty to preview the Seiko Diver."
+                  ? "Upload a DeepAR wrist effect for this watch. Leave empty to offer Seiko Diver and Omega Seamaster previews."
                   : "Upload a DeepAR foot effect for this shoe. Leave empty to disable try-on."}
               </p>
               {arEffectError && <div className="field-error">{arEffectError}</div>}

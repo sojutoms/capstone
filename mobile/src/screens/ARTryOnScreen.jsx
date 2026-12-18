@@ -1,5 +1,5 @@
-import { getTryOn } from "../utils/tryOn";
-import React, { useState, useMemo, useCallback } from 'react';
+import { getTryOn, watchPreviews } from "../utils/tryOn";
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -43,15 +43,45 @@ const ARTryOnScreen = ({ route, navigation }) => {
     Toast.show({ type: 'success', text1: 'Added to cart', text2: product?.name });
   };
 
-  const { isWatch, usesSeiko, effectFile } = getTryOn(product);
+  const webView = useRef(null);
+  const { isWatch, hasWatchChoices, effectFile } = getTryOn(product, route?.params?.previewId);
+  const [activeFile, setActiveFile] = useState(effectFile);
+  const [initialFile, setInitialFile] = useState(effectFile);
+  const activeWatch = watchPreviews.find(w => w.file === activeFile);
   const arUrl = effectFile && AR_IS_AVAILABLE
-    ? `${AR_BASE_URL}/artryon/index.html?tracking=${isWatch ? "wrist" : "foot"}&effect=${encodeURIComponent(effectFile)}`
+    ? `${AR_BASE_URL}/artryon/index.html?tracking=${isWatch ? "wrist" : "foot"}&effect=${encodeURIComponent(initialFile)}`
     : null;
+
+  const chooseWatch = (file) => {
+    if (arError) {
+      setArError(null);
+      setArReady(false);
+      setActiveFile(file);
+      if (file === initialFile) webView.current?.reload();
+      else setInitialFile(file);
+      return;
+    }
+    if (!arReady || file === activeFile) return;
+    setArReady(false);
+    setActiveFile(file);
+    webView.current?.injectJavaScript(`
+      if (window.switchWatch) window.switchWatch(${JSON.stringify(file)});
+      else window.ReactNativeWebView.postMessage(JSON.stringify({type: 'reloadWatch', file: ${JSON.stringify(file)}}));
+      true;
+    `);
+  };
 
   const handleMessage = useCallback((event) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'effectLoaded') setArReady(true);
+      if (data.type === 'reloadWatch' && watchPreviews.some(w => w.file === data.file)) {
+        setInitialFile(data.file);
+      }
+      if (data.type === 'effectLoaded') {
+        setActiveFile(data.effect);
+        setArReady(true);
+        setArError(null);
+      }
       if (data.type === 'error') setArError(data.message);
     } catch {}
   }, []);
@@ -129,7 +159,12 @@ const ARTryOnScreen = ({ route, navigation }) => {
 
       {/* ── DEEPAR CAMERA ── */}
       <WebView
+        ref={webView}
         source={{ uri: arUrl }}
+        onError={() => setArError("Could not open the camera preview. Check your connection.")}
+        onHttpError={({ nativeEvent }) => {
+          if (nativeEvent.url === arUrl) setArError("The AR preview is unavailable. Please try again.");
+        }}
         // Identify app requests for both the page and its SDK assets on dev tunnels.
         userAgent={__DEV__ && AR_BASE_URL.endsWith(".ngrok-free.dev")
           ? "GoodSolesPH-AR/1.0"
@@ -169,28 +204,48 @@ const ARTryOnScreen = ({ route, navigation }) => {
           Back button dropped — the BACK button in the bottom card already
           covers navigation, so this is just a floating pill label now. */}
       <View style={s.topBar}>
-        <Text style={s.topBarTitle}>{usesSeiko ? "SEIKO DIVER" : isWatch ? "WATCH TRY-ON" : "TRY ON"}</Text>
+        <Text style={s.topBarTitle}>{activeWatch ? activeWatch.name.toUpperCase() : isWatch ? "WATCH TRY-ON" : "TRY ON"}</Text>
         {isWatch && <Text style={{ color: "#222", fontSize: 12 }}>Point the camera at your bare wrist</Text>}
       </View>
 
       {/* ── BOTTOM PRODUCT BAR ── */}
       <View style={s.bottomBar}>
-        <View style={s.productRow}>
+        {hasWatchChoices && (
+          <View style={s.actionRow}>
+            {watchPreviews.map(watch => {
+              const selected = watch.file === activeFile;
+              const disabled = !arReady && !arError;
+              return (
+                <TouchableOpacity
+                  key={watch.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected, disabled }}
+                  disabled={disabled}
+                  style={[s.watchChoice, selected && s.selectedChoice]}
+                  onPress={() => chooseWatch(watch.file)}
+                >
+                  <Text style={[s.watchName, selected && s.selectedName]}>{watch.name}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+        {product && <View style={s.productRow}>
           {product?.image && (
             <Image source={{ uri: product.image }} style={s.thumbImg} resizeMode="contain" />
           )}
           <View style={s.productInfo}>
             <Text style={s.productName} numberOfLines={2}>{product?.name}</Text>
           </View>
-        </View>
+        </View>}
 
         <View style={s.actionRow}>
           <TouchableOpacity style={s.backBtn} onPress={() => navigation.goBack()}>
             <Text style={s.backText}>BACK</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.addBtn} onPress={handleAddToCart}>
+          {product && <TouchableOpacity style={s.addBtn} onPress={handleAddToCart}>
             <Text style={s.addText}>ADD TO CART</Text>
-          </TouchableOpacity>
+          </TouchableOpacity>}
         </View>
       </View>
     </View>
@@ -278,6 +333,13 @@ const makeStyles = (colors) => StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
+  watchChoice: {
+    flex: 1, minHeight: 46, justifyContent: 'center', padding: 8,
+    borderWidth: 1, borderColor: '#aaa', backgroundColor: '#fff', borderRadius: radius.sm,
+  },
+  selectedChoice: { backgroundColor: '#222', borderColor: '#222' },
+  watchName: { color: '#222', textAlign: 'center', fontFamily: fonts.bodyBold, fontSize: 13 },
+  selectedName: { color: '#fff' },
   backBtn: {
     flex: 1,
     backgroundColor: '#111',

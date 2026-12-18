@@ -914,7 +914,7 @@ const ProductManagement = () => {
                     <div className="form-section">
                       <label className="form-label">AR TRY-ON EFFECT <span className="form-label-hint">(OPTIONAL)</span></label>
                       {editedDetails.category === "watch" && (
-                        <p>Upload a DeepAR wrist effect for this watch. Without one, mobile previews the Seiko Diver.</p>
+                        <p>Upload a DeepAR wrist effect for this watch. Without one, mobile offers Seiko Diver and Omega Seamaster previews.</p>
                       )}
                       {editedDetails.model3d?.deeparEffect && !arEffectFilename && !arEffectCleared && (
                         <p className="ar-effect-filename ok" style={{ marginBottom: 8 }}>
@@ -923,7 +923,7 @@ const ProductManagement = () => {
                       )}
                       {arEffectCleared && (
                         <p className="ar-effect-filename" style={{ marginBottom: 8 }}>
-                          {editedDetails.category === "watch" ? "Will show the Seiko Diver on save." : "Try-on will be disabled on save."}
+                          {editedDetails.category === "watch" ? "Will show both watch previews on save." : "Try-on will be disabled on save."}
                         </p>
                       )}
                       <div className="ar-effect-upload-row">

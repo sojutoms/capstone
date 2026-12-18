@@ -132,7 +132,7 @@ export default function ProductDetailScreen({ route }) {
   // "bags"/"collectibles" (brand lives in its own product.brand field). That
   // mismatch meant this was always false, so the button never showed at all.
   const isShoe   = (product?.category || "").toLowerCase() === "shoes";
-  const { isWatch, usesSeiko, effectFile } = getTryOn(product);
+  const { isWatch, hasWatchChoices, effectFile } = getTryOn(product);
   const hasArEffect = !!effectFile;
 
   if (!product) {
@@ -496,7 +496,7 @@ export default function ProductDetailScreen({ route }) {
             >
               <Ionicons name={isWatch ? "watch-outline" : "footsteps-outline"} size={18} color={hasArEffect ? colors.accentGoldLight : colors.textMuted} />
               <Text style={[s.arBtnText, !hasArEffect && s.arBtnTextDisabled]}>
-                {usesSeiko ? "TRY SEIKO DIVER IN AR" : hasArEffect ? "TRY ON WITH AR" : "AR TRY-ON NOT AVAILABLE FOR THIS ITEM"}
+                {hasWatchChoices ? "TRY SEIKO & OMEGA IN AR" : hasArEffect ? "TRY ON WITH AR" : "AR TRY-ON NOT AVAILABLE FOR THIS ITEM"}
               </Text>
               {hasArEffect && <Text style={s.arBtnChev}>›</Text>}
             </TouchableOpacity>

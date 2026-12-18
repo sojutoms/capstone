@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { BASE_URL } from "../api/config";
+import { watchPreviews } from "../utils/tryOn";
 import {
   View,
   Text,
@@ -242,6 +243,24 @@ export default function WatchesScreen({ navigation }) {
           </View>
         </View>
 
+        <View style={styles.previewSection}>
+          <Text style={styles.previewHeading}>WATCH TRY-ON</Text>
+          <View style={styles.previewRow}>
+            {watchPreviews.map(watch => (
+              <TouchableOpacity
+                key={watch.id}
+                style={styles.previewButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Try on ${watch.name} in AR`}
+                onPress={() => navigation.navigate("ARTryOn", { previewId: watch.id })}
+              >
+                <Ionicons name="watch-outline" size={19} color={colors.accentGold} />
+                <Text style={styles.previewName}>{watch.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         {/* ── PRODUCT GRID ── */}
         {displayed.length === 0 ? (
           <View style={styles.emptyState}>
@@ -317,6 +336,15 @@ export default function WatchesScreen({ navigation }) {
 /* ─────────────────── STYLES ─────────────────── */
 
 const makeStyles = (colors) => StyleSheet.create({
+  previewSection: { marginHorizontal: 16, marginBottom: 18, gap: 9 },
+  previewHeading: { color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 1.5 },
+  previewRow: { flexDirection: "row", gap: 10 },
+  previewButton: {
+    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
+    minHeight: 50, padding: 10, gap: 6, backgroundColor: colors.bgCard,
+    borderColor: colors.borderLight, borderWidth: 1, borderRadius: radius.md,
+  },
+  previewName: { flexShrink: 1, fontSize: 13, fontFamily: fonts.bodyBold, color: colors.textPrimary },
   safe:       { flex: 1, backgroundColor: colors.bgPrimary },
   loader:     { flex: 1, backgroundColor: colors.bgPrimary, justifyContent: "center", alignItems: "center" },
   loaderText: { color: colors.textMuted, fontSize: 12, letterSpacing: 2, textTransform: "uppercase", marginTop: 12 },
