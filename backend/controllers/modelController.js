@@ -123,7 +123,7 @@ const generateModel = async (req, res) => {
 // ─── GET /model-status/:productId ───────────────────────────────────────────
 const getModelStatus = async (req, res) => {
   try {
-    const product = await Product.findOne({ id: Number(req.params.productId) }, "id name model3d").lean();
+    const product = await Product.findOne({ id: Number(req.params.productId) }, "id name category model3d").lean();
     if (!product) return res.status(404).json({ success: false, error: "Product not found" });
     res.json({ success: true, model3d: withCatalogModel(product).model3d });
   } catch (err) {
@@ -144,7 +144,7 @@ const getModelGlb = async (req, res) => {
       return res.status(400).json({ success: false, error: "Invalid productId" });
     }
 
-    const product = await Product.findOne({ id: productId }, "id name model3d").lean();
+    const product = await Product.findOne({ id: productId }, "id name category model3d").lean();
     const localModel = catalogModelPath(product);
     if (localModel) {
       res.setHeader("Access-Control-Allow-Origin", "*");
